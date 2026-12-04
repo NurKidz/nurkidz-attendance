@@ -1,7 +1,7 @@
 // ===== ATTENDANCE API (replaces website/public/api.php). The browser files in /public are unchanged. =====
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { rows, row, val, run, ApiError, fail, now, today, addDays, weekStart, epoch, nowSecs, checkDate, sign, unsign, rand, same } from '@/lib/server';
+import { rows, row, val, run, begin, finish, ApiError, fail, now, today, addDays, weekStart, epoch, nowSecs, checkDate, sign, unsign, rand, same } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -220,14 +220,19 @@ const graphs: Handler = async c => {
   return { daily, activities: [], projects: [] };   // activity / project totals come in the next update
 };
 
+const ping: Handler = async () => {
+  try { return { ok: true, database: 'connected', time: await val('SELECT now()::text'), att_tables: Number(await val("SELECT COUNT(*) FROM pg_tables WHERE tablename LIKE 'att\\_%'")), session_secret: !!process.env.SESSION_SECRET }; }
+  catch (e: any) { return { ok: false, database: 'FAILED', reason: String(e?.message || e).replace(/postgres(ql)?:\/\/\S+/g, '[hidden]') }; }
+};
 const ROUTES: Record<string, ['GET' | 'POST', Handler]> = {
+  ping: ['GET', ping],
   session: ['GET', session], setup: ['POST', setup], login: ['POST', login], logout: ['POST', logout], presence: ['GET', presence],
   change_password: ['POST', changePassword], home: ['GET', home], clock: ['POST', clock],
   people: ['GET', people], settings: ['GET', settings], leave_feed: ['GET', leaveFeed], graphs: ['GET', graphs], person_save: ['POST', personSave], person_delete: ['POST', personDelete],
 };
 
 /* ---------- entry point ---------- */
-async function handle(req: NextRequest, method: 'GET' | 'POST') {
+async function handleInner(req: NextRequest, method: 'GET' | 'POST') {
   const action = req.nextUrl.searchParams.get('action') || '';
   let c: Ctx = { req, body: {}, sess: unsign(req.cookies.get('nk')?.value), changed: false, user: null };
   if (!c.sess) { c.sess = { csrf: rand(), exp: nowSecs() + SESSION_DAYS * 86400 }; c.changed = true; }
@@ -250,5 +255,6 @@ async function handle(req: NextRequest, method: 'GET' | 'POST') {
   res.headers.set('Cache-Control', 'no-store');
   return res;
 }
+async function handle(req: NextRequest, method: 'GET' | 'POST') { begin(); try { return await handleInner(req, method); } finally { await finish(); } }
 export const GET = (r: NextRequest) => handle(r, 'GET');
 export const POST = (r: NextRequest) => handle(r, 'POST');

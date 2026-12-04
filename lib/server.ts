@@ -1,11 +1,16 @@
 import postgres from 'postgres';
 import crypto from 'crypto';
 // ---- database (Supabase pooler). bigint/numeric come back as normal numbers ----
-export const sql = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1, idle_timeout: 20,
+// One fresh connection per burst of requests, closed afterwards (serverless-safe: no stale sockets after Vercel pauses)
+const opts: any = { prepare: false, max: 1, idle_timeout: 5, connect_timeout: 10, max_lifetime: 60,
   types: { bigint: { to: 20, from: [20], serialize: (x: any) => String(x), parse: (x: string) => Number(x) },
-           numeric: { to: 1700, from: [1700], serialize: (x: any) => String(x), parse: (x: string) => Number(x) } } });
+           numeric: { to: 1700, from: [1700], serialize: (x: any) => String(x), parse: (x: string) => Number(x) } } };
+let _sql: ReturnType<typeof postgres> | null = null, active = 0;
+export const getSql = () => (_sql ??= postgres(process.env.DATABASE_URL || fail('DATABASE_URL is not set in Vercel', 500), opts));
+export const begin = () => { active++; };
+export const finish = async () => { if (--active <= 0) { active = 0; const s = _sql; _sql = null; if (s) await s.end({ timeout: 2 }).catch(() => {}); } };
 const ph = (q: string) => { let i = 0; return q.replace(/\?/g, () => '$' + ++i); };   // PHP-style ? placeholders
-export const rows = (q: string, p: any[] = []): Promise<any[]> => sql.unsafe(ph(q), p) as any;
+export const rows = (q: string, p: any[] = []): Promise<any[]> => getSql().unsafe(ph(q), p) as any;
 export const row = async (q: string, p: any[] = []) => (await rows(q, p))[0] ?? null;
 export const val = async (q: string, p: any[] = []) => { const r = await row(q, p); return r ? Object.values(r)[0] : null; };
 export const run = (q: string, p: any[] = []) => rows(q, p);

@@ -49,7 +49,7 @@ async function api(action, params = {}, body = null) {
   const url = 'api.php?' + new URLSearchParams({ action, ...params });
   let res, data;
   try {
-    res = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': S.csrf }, body: JSON.stringify(body) } : {});
+    res = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': S.csrf }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) } : { signal: AbortSignal.timeout(20000) });
     data = await res.json();
   } catch { throw new Error('Cannot reach the server. Check your internet connection.'); }
   if (!res.ok) {

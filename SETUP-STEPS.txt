@@ -1,4 +1,11 @@
-Follow the step-by-step guide in the chat. In short:
-1. Supabase: copy the "Transaction pooler" connection string  -> Vercel variable DATABASE_URL
-2. Vercel variables: DATABASE_URL, SESSION_SECRET (long random text), SETUP_CODE (short code you choose)
-3. Open the site, create the first admin with the setup code.
+NURKIDZ ATTENDANCE (Next.js + Supabase + Vercel) - PHASE 3
+
+Vercel > Settings > Environment Variables (all four names must exist):
+  DATABASE_URL    Supabase "Transaction pooler" string (port 6543), password without @ # / ? characters
+  SESSION_SECRET  long random text (30+ letters/numbers)
+  SETUP_CODE      short code used once to create the first admin
+  (optional) SMTP_USER and SMTP_PASS  Gmail address + Gmail App password. You can also save them inside the website:
+             Settings > Email notifications > Edit sender settings.
+
+Supabase SQL Editor: run supabase/6_phase3.sql ONCE (new tables for payslips, custom pages, pictures).
+After uploading the files to GitHub, Vercel redeploys by itself. Then follow PHASE3-GUIDE.txt.

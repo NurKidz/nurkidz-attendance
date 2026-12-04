@@ -556,3 +556,10 @@ small.seen { color: var(--muted); } small.seen.online { color: #0d7a48; font-wei
 .portal-wrap { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #fff; box-shadow: var(--shadow); }
 .portal-wrap iframe { display: block; width: 100%; height: calc(100vh - 190px); min-height: 520px; border: 0; }
 @media (max-width: 700px) { .portal-wrap iframe { height: calc(100vh - 170px); } }
+
+/* People import review table */
+table.imp input:not([type=checkbox]), table.imp select { width: 100%; min-width: 120px; padding: 7px 9px; }
+table.imp .f-email { min-width: 190px; } table.imp .f-role { min-width: 140px; } table.imp .f-pass { min-width: 125px; } table.imp .f-user { min-width: 105px; }
+table.imp td { vertical-align: top; }
+label.inline { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; } label.inline select { max-width: 260px; }
+.muted { color: var(--muted); }

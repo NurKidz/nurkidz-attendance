@@ -1,11 +1,14 @@
 // ===== LOGIN, MENU AND PAGE SWITCHING =====
 const MENU = [
   ['Main', [['dashboard', 'Dashboard'], ['timesheets', 'Timesheets and approvals'], ['timeoff', 'Leave'], ['exitpass', 'Exit permission'], ['portal', 'Portal'], ['payroll', 'Payroll and payslips']]],
-  ['Settings', [['people', 'People'], ['schedules', 'Work schedules'], ['holidays', 'Leave and holidays'], ['locations', 'Locations'], ['work', 'Activities and projects'], ['organization', 'Organization'], ['notifications', 'Email notifications'], ['system', 'System settings']]],
+  ['Settings', [['people', 'People'], ['schedules', 'Work schedules'], ['holidays', 'Leave and holidays'], ['locations', 'Locations'], ['work', 'Activities and projects'], ['organization', 'Organization'], ['pages', 'Manage pages'], ['notifications', 'Email notifications'], ['system', 'System settings']]],
 ];
-const ADMIN_ONLY_PAGES = ['system', 'notifications'];
+S.customPages = [];
+// The menu: fixed pages plus the pages that admin added (they appear under "Main" with their own picture)
+const menuGroups = () => MENU.map(([g, items]) => [g, g === 'Main' ? [...items, ...S.customPages.map(p => ['page-' + p.id, p.title, p.icon])] : items]);
+const ADMIN_ONLY_PAGES = ['system', 'notifications', 'pages'];
 const BADGE_PAGES = ['timeoff', 'exitpass'];   // menu items that show a "waiting for you" number
-const titleOf = key => MENU.flatMap(g => g[1]).find(x => x[0] === key)?.[1];
+const titleOf = key => menuGroups().flatMap(g => g[1]).find(x => x[0] === key)?.[1] || 'Page';
 // Put your logo file at website/public/images/logo_nurkidz.jpg
 const logo = html`<img class="logo" src="images/logo_nurkidz.jpg" alt="Nurkidz logo" data-logo="1">`;
 S.app = { name: 'Nurkidz Attendance', exit_form_url: '' };
@@ -26,7 +29,7 @@ async function start() {
   try {
     const s = await api('session');
     S.csrf = s.csrf; S.offset = s.server_time * 1000 - Date.now(); S.user = s.user;
-    S.app = s.app || S.app; S.badges = s.badges || {}; document.title = S.app.name;
+    S.app = s.app || S.app; S.badges = s.badges || {}; S.customPages = s.custom_pages || []; document.title = S.app.name;
     if (s.needs_setup) return authScreen('setup');
     if (!s.user) return authScreen('login');
     if (s.user.must_change_password) return authScreen('password');
@@ -82,7 +85,7 @@ function shell() {
       <div class="me"><div><strong>${S.user.full_name}</strong>${badge(S.user.role, 'role-' + S.user.role)}</div>${avatar(S.user.full_name, S.user.id)}</div></header>
     <nav id="side" aria-label="Main menu">
       <div class="side-head">${logo}<strong>${S.app.name}</strong></div>
-      <div class="side-scroll">${MENU.map(([g, items]) => html`<p>${g}</p>${items.filter(([k]) => isAdmin() || !ADMIN_ONLY_PAGES.includes(k)).map(([k, l]) => html`<a href="#${k}" data-page="${k}">${ico(k, 19)}<span class="lbl">${l}</span>${BADGE_PAGES.includes(k) ? html`<span class="count" data-badge="${k}"></span>` : ''}</a>`)}`)}</div>
+      <div class="side-scroll">${menuGroups().map(([g, items]) => html`<p>${g}</p>${items.filter(([k]) => isAdmin() || !ADMIN_ONLY_PAGES.includes(k)).map(([k, l, ic]) => html`<a href="#${k}" data-page="${k}">${ico(ic || k, 19)}<span class="lbl">${l}</span>${BADGE_PAGES.includes(k) ? html`<span class="count" data-badge="${k}"></span>` : ''}</a>`)}`)}</div>
       <div class="side-me"><div class="side-user">${avatar(S.user.full_name, S.user.id)}<div><strong>${S.user.full_name}</strong><small>${S.user.role === 'admin' ? 'Administrator' : S.user.is_hr ? 'HR' : S.user.is_supervisor ? 'Supervisor' : S.user.role === 'staff' ? 'Staff' : 'User'}</small></div></div>
         <div class="side-actions"><button type="button" id="myPass">${ico('key', 17)}<span>Password</span></button><button type="button" id="logout">${ico('logout', 17)}<span>Log out</span></button></div></div></nav>
     <div id="shade"></div>
@@ -112,7 +115,8 @@ async function route() {
   if (!S.user || !$('#page')) return;
   // Links in emails look like #timeoff/approvals or #exitpass/pending: open that tab, then tidy the address
   const [hashKey, hashTab] = location.hash.slice(1).split('/');
-  const key = pages[hashKey] && (isAdmin() || !ADMIN_ONLY_PAGES.includes(hashKey)) ? hashKey : 'dashboard';
+  const isCustom = /^page-\d+$/.test(hashKey) && S.customPages.some(p => 'page-' + p.id === hashKey);
+  const key = (pages[hashKey] || isCustom) && (isAdmin() || !ADMIN_ONLY_PAGES.includes(hashKey)) ? hashKey : 'dashboard';
   if (hashTab) {
     if (key === 'timeoff') O.tab = hashTab;
     if (key === 'exitpass' && ['pending', 'approved', 'rejected', 'all'].includes(hashTab)) X.tab = hashTab;
@@ -127,7 +131,7 @@ async function route() {
   fresh.id = 'page';
   if (keepScroll) fresh.style.minHeight = old.offsetHeight + 'px';
   old.replaceWith(fresh);
-  try { await pages[key](fresh); }
+  try { await (isCustom ? drawCustomPage(fresh, +key.slice(5)) : pages[key](fresh)); }
   catch (e) { if (turn === drawing) put(fresh, html`<section class="card"><h2>This page could not load</h2><p>${e.message}</p></section>`); }
   if (turn !== drawing) return;
   scrollTo(0, keepScroll);

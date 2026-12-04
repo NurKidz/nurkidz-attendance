@@ -8,8 +8,8 @@ const FORMS = {
   schedules: ['work schedule', [{ name: 'name', label: 'Name', required: true, wide: true }, { name: 'start_time', label: 'Start time', type: 'time', required: true }, { name: 'end_time', label: 'End time', type: 'time', required: true },
     { name: 'break_minutes', label: 'Break (minutes)', type: 'number', required: true, value: 60 }, { name: 'work_days', label: 'Working days', type: 'days', value: '1,2,3,4,5' }]],
   holidays: ['holiday', [{ name: 'date', label: 'Date', type: 'date', required: true }, { name: 'name', label: 'Holiday name', required: true }]],
-  branches: ['location', [{ name: 'name', label: 'Branch name', required: true }, { name: 'phone', label: 'Phone', type: 'tel' }, { name: 'address', label: 'Address', required: true, wide: true },
-    { name: 'map_query', label: 'Map pin', required: true, wide: true, hint: 'Address, or latitude,longitude copied from Google Maps for an exact pin.' }]],
+  branches: ['branch', [{ name: 'name', label: 'Branch name', required: true }, { name: 'phone', label: 'Phone', type: 'tel' }, { name: 'address', label: 'Address', required: true, wide: true },
+    { name: 'map_query', label: 'Map pin', wide: true, hint: 'Leave empty to use the address. Or paste latitude,longitude copied from Google Maps for an exact pin.' }]],
   activities: ['activity', [{ name: 'name', label: 'Name', required: true, wide: true }, { name: 'description', label: 'Description', type: 'textarea', max: 300 }]],
   projects: ['project', [{ name: 'name', label: 'Name', required: true, wide: true }, { name: 'description', label: 'Description', type: 'textarea', max: 300 }]],
   leave_types: ['leave type', [{ name: 'name', label: 'Name', required: true, wide: true }, { name: 'days_per_year', label: 'Default days per year', type: 'number', step: .5, required: true, value: 0 },
@@ -32,7 +32,7 @@ let peopleSearch = '';
 pages.people = async root => {
   const d = await api('people');
   put(root, html`<section class="card"><div class="card-head"><div><h2>Members</h2><p class="sub">${d.people.filter(p => +p.active).length} active</p></div>
-      <div class="actions">${csvBtn('people')}${isAdmin() ? html`<button class="btn small" id="addPerson">Add person</button>` : ''}</div></div>
+      <div class="actions">${csvBtn('people')}${isAdmin() ? html`<button class="btn ghost small" id="importPeople">Import from Excel</button><button class="btn small" id="addPerson">Add person</button>` : ''}</div></div>
     <input type="search" id="pSearch" placeholder="Search by name, position or branch" aria-label="Search members" value="${peopleSearch}"><div id="pTable"></div></section>`);
   const fill = () => {
     const q = peopleSearch.toLowerCase();
@@ -45,6 +45,7 @@ pages.people = async root => {
   };
   $('#pSearch').oninput = e => { peopleSearch = e.target.value; fill(); };
   if ($('#addPerson')) $('#addPerson').onclick = () => personForm(d);
+  if ($('#importPeople')) $('#importPeople').onclick = () => importStart(d);
   fill();
 };
 
@@ -58,7 +59,8 @@ function personForm(d, p) {
   const f = (name, label, extra = {}) => ({ name, label, value: p?.[name], ...extra });
   formModal(p ? 'Edit member' : 'Add person', [
     { title: 'Personal details', fields: [f('full_name', 'Full name', { required: true, wide: true }), f('ic_no', 'IC or passport no.'), f('phone', 'Phone', { type: 'tel' }), f('email', 'Email', { type: 'email', required: !p, hint: 'Leave and exit permission notifications are sent to this address.' }),
-      f('emergency_name', 'Emergency contact name'), f('emergency_phone', 'Emergency contact phone', { type: 'tel' })] },
+      f('emergency_name', 'Emergency contact name'), f('emergency_phone', 'Emergency contact phone', { type: 'tel' }),
+      { name: 'extra', label: 'Extra details (one per line, like  Husband name: Ahmad)', type: 'textarea', wide: true, max: 3000, value: Object.entries(p?.custom || {}).map(([k, v]) => `${k}: ${v}`).join('\n'), hint: 'Add any new detail you need. Write the name, a colon, then the value.' }] },
     { title: 'Work details', fields: [f('staff_code', 'Staff ID'), f('position', 'Position'), f('branch_id', 'Branch', { type: 'select', options: opt(d.branches) }),
       f('schedule_id', 'Work schedule', { type: 'select', options: opt(d.schedules) }), f('join_date', 'Join date', { type: 'date' }), f('basic_salary', 'Basic salary per month (RM)', { type: 'number', step: .01, value: p?.basic_salary ?? 0 })] },
     { title: 'Login details', fields: [f('username', 'Username', { required: true, hint: 'Letters, numbers, dot, dash or underscore.' }),
@@ -116,15 +118,17 @@ pages.work = async root => {
   bindLists(root, c);
 };
 
-// ----- 6. Organization -----
+// ----- 6. Organization (company details and branches) -----
 pages.organization = async root => {
   const c = await api('settings'), o = c.organization;
   const info = [['Registration no.', o.registration_no], ['Email', o.email], ['Phone', o.phone], ['Website', o.website], ['Time zone', o.timezone], ['Active members', c.member_count]];
   put(root, html`<section class="card"><div class="card-head"><h2>${o.name}</h2><div class="actions">${csvBtn('organization')}${isAdmin() ? html`<button class="btn small" id="editOrg">Edit details</button>` : ''}</div></div>
     <p class="about">${o.about || (isAdmin() ? 'Select "Edit details" to describe Nurkidz.' : 'No description yet.')}</p>
-    <dl class="info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v || 'Not filled in'}</dd></div>`)}</dl>
-    <h3>Branches</h3><div class="tiles">${c.branches.map(b => html`<article class="tile"><h3>${b.name}</h3><p>${b.address}</p></article>`)}</div></section>
-    ${isAdmin() ? html`<section class="card"><h2>Database backup</h2><p>Download a copy of all data. Do this every week and keep it in a safe, private place. The file contains personal details. The pictures of signed exit permission forms are not inside this file: they are in the folder website/data/exitpass, so copy that folder too.</p><a class="btn" href="api.php?action=backup" download>Download backup</a></section>` : ''}`);
+    <dl class="info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v || 'Not filled in'}</dd></div>`)}</dl></section>
+    <section class="card"><div class="card-head"><div><h2>Branches</h2><p class="sub">Add a new branch when the company opens one. Then choose it for people in People > Edit.</p></div>${toolbar('branches', 'branches', 'Add branch')}</div>
+    <div class="tiles">${c.branches.map(b => html`<article class="tile"><h3>${b.name}</h3><p>${b.address || 'No address yet'}</p>${b.phone ? html`<p>${b.phone}</p>` : ''}${editButtons('branches', b)}</article>`)}</div></section>
+    ${isAdmin() ? html`<section class="card"><h2>Your data is safe</h2><p>All data is stored in your Supabase database, which keeps its own backups. To keep a copy yourself, use the <strong>Export CSV</strong> buttons on the pages (People, Leave, Exit permission, Timesheets).</p></section>` : ''}`);
+  bindLists(root, c);
   if ($('#editOrg')) $('#editOrg').onclick = () => formModal('Edit organization', [{ title: 'Company details', fields: [
     { name: 'name', label: 'Company name', value: o.name, required: true, wide: true }, { name: 'registration_no', label: 'Registration no.', value: o.registration_no }, { name: 'phone', label: 'Phone', value: o.phone },
     { name: 'email', label: 'Email', value: o.email }, { name: 'website', label: 'Website', value: o.website }, { name: 'about', label: 'About Nurkidz', type: 'textarea', value: o.about, max: 2000 }] }],
@@ -135,22 +139,19 @@ pages.organization = async root => {
 pages.system = async root => {
   if (!isAdmin()) return put(root, html`<section class="card"><h2>System settings</h2><p>Only admin can open this page.</p></section>`);
   const o = (await api('settings')).organization;
-  const info = [['System name', o.app_name], ['Working days per month (payroll)', o.payroll_days], ['Overtime rate (times)', o.ot_rate], ['Working hours per day (payroll)', o.hours_per_day],
-    ['Forgot-to-clock-out limit (hours)', o.max_shift_hours], ['Exit permission request form link', o.exit_form_url]];
+  const info = [['System name', o.app_name], ['Forgot-to-clock-out limit (hours)', o.max_shift_hours], ['Exit permission request form link', o.exit_form_url]];
   put(root, html`<section class="card"><div class="card-head"><div><h2>System settings</h2><p class="sub">Change these here. You do not need to edit any code.</p></div>
       <button class="btn small" id="editSys">Edit settings</button></div>
     <dl class="info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v || 'Not filled in'}</dd></div>`)}</dl></section>
     <section class="card"><h2>Other things you can edit in the website</h2><ul class="plain">
       <li>People, roles, supervisors and HR: <a href="#people">People</a></li><li>Working hours: <a href="#schedules">Work schedules</a></li>
-      <li>Leave types, allowance and holidays: <a href="#holidays">Leave and holidays</a></li><li>Branches and map pins: <a href="#locations">Locations</a></li>
+      <li>Payroll rates and overtime pay are set in Payroll Main (Settings > Payroll Settings), not here.</li><li>Extra menu pages: <a href="#pages">Manage pages</a></li><li>Leave types, allowance and holidays: <a href="#holidays">Leave and holidays</a></li><li>Branches and map pins: <a href="#locations">Locations</a></li>
       <li>Activities and projects: <a href="#work">Activities and projects</a></li><li>Company details: <a href="#organization">Organization</a></li><li>Who receives the notification emails, and the Gmail that sends them: <a href="#notifications">Email notifications</a></li>
       <li>Leave records, clock records and exit permissions: use the Edit button beside each record.</li></ul></section>`);
   $('#editSys').onclick = () => formModal('Edit system settings', [
     { title: 'General', fields: [{ name: 'app_name', label: 'System name', value: o.app_name, required: true, wide: true, hint: 'Shown on the login page, the menu and the browser tab.' },
       { name: 'exit_form_url', label: 'Exit permission request form link', value: o.exit_form_url, wide: true, hint: 'The website where staff fill in the request. Shown as the "Open request form" button.' }] },
-    { title: 'Payroll and hours', fields: [{ name: 'payroll_days', label: 'Working days per month', type: 'number', step: .5, value: o.payroll_days, required: true, hint: 'Daily rate = monthly salary ÷ this number.' },
-      { name: 'hours_per_day', label: 'Working hours per day', type: 'number', step: .5, value: o.hours_per_day, required: true, hint: 'Hourly rate = daily rate ÷ this number.' },
-      { name: 'ot_rate', label: 'Overtime rate (times)', type: 'number', step: .1, value: o.ot_rate, required: true, hint: 'Work day overtime.' },
+    { title: 'Working hours', fields: [
       { name: 'max_shift_hours', label: 'Forgot-to-clock-out limit (hours)', type: 'number', step: 1, value: o.max_shift_hours, required: true, hint: 'A shift open longer than this is marked with !.' }] }],
     'Save settings', async v => { await api('sysettings_save', {}, v); toast('Settings saved'); start(); });
 };

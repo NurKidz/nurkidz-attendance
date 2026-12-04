@@ -1,4 +1,4 @@
 {"name":"nurkidz-attendance","version":"1.0.0","private":true,
 "scripts":{"dev":"next dev","build":"next build","start":"next start"},
-"dependencies":{"next":"14.2.35","react":"18.3.1","react-dom":"18.3.1","postgres":"3.4.4","bcryptjs":"2.4.3"},
-"devDependencies":{"typescript":"5.6.2","@types/node":"20.16.5","@types/react":"18.3.8","@types/bcryptjs":"2.4.6"}}
+"dependencies":{"next":"14.2.35","react":"18.3.1","react-dom":"18.3.1","postgres":"3.4.4","bcryptjs":"2.4.3","nodemailer":"6.9.16"},
+"devDependencies":{"typescript":"5.6.2","@types/node":"20.16.5","@types/react":"18.3.8","@types/bcryptjs":"2.4.6","@types/nodemailer":"6.4.17"}}

@@ -1,33 +1,24 @@
 // ===== ATTENDANCE API (replaces website/public/api.php). The browser files in /public are unchanged. =====
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { rows, row, val, run, begin, finish, ApiError, fail, now, today, addDays, weekStart, epoch, nowSecs, checkDate, sign, unsign, rand, same } from '@/lib/server';
+import { rows, row, val, run, begin, finish, ApiError, fail, now, today, weekStart, nowSecs, checkDate, sign, unsign, rand, same } from '@/lib/server';
+import { Ctx, Handler, str, int, checkUsername, checkPassword, isApprover, requireLogin, requireAdmin, setting, maxShiftSecs, isEmail } from '@/lib/ctx';
+import { stateOf, teamStatus } from '@/lib/state';
+import { LEAVE_ROUTES, badgeCounts } from '@/lib/h_leave';
+import { TIME_ROUTES } from '@/lib/h_time';
+import { EXIT_ROUTES } from '@/lib/h_exit';
+import { PORTAL_ROUTES } from '@/lib/h_portal';
+import { ADMIN_ROUTES } from '@/lib/h_admin';
+import { PAYSLIP_ROUTES } from '@/lib/h_payslips';
+import { PAGE_ROUTES, menuPages } from '@/lib/h_pages';
+import { IMPORT_ROUTES } from '@/lib/h_import';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+export const maxDuration = 30;
 
 const ROLES_CAN_APPLY_LEAVE = ['admin', 'staff'];
 const ONLINE_SECONDS = 120, SESSION_DAYS = 14;
-type Ctx = { req: NextRequest; body: any; sess: any; changed: boolean; user: any | null };
-
-/* ---------- small helpers (same behaviour as util.php / auth.php) ---------- */
-const str = (c: Ctx, k: string, required = false, max = 500) => {
-  const v = typeof c.body[k] === 'string' || typeof c.body[k] === 'number' ? String(c.body[k]).trim() : '';
-  if (required && v === '') fail('Please fill in: ' + k.replace(/_/g, ' '));
-  if (v.length > max) fail('Text is too long: ' + k.replace(/_/g, ' '));
-  return v;
-};
-const int = (c: Ctx, k: string) => Math.trunc(Number(c.body[k] ?? 0)) || 0;
-const checkUsername = (u: string) => { if (!/^[A-Za-z0-9._-]{3,40}$/.test(u)) fail('Username: 3-40 letters, numbers, dot, dash or underscore'); };
-const checkPassword = (p: string) => {
-  if (p.length < 8 || !/[A-Za-z]/.test(p) || !/\d/.test(p)) fail('Password needs at least 8 characters with letters and numbers');
-  if (p.length > 72) fail('Password is too long (maximum 72 characters)');
-};
-const isHr = (u: any) => u.role === 'admin' || !!u.is_hr;
-const isSupervisor = (u: any) => u.role === 'admin' || !!u.is_supervisor;
-const isApprover = (u: any) => isHr(u) || isSupervisor(u);
-const setting = async (k: string, d = '') => (await val('SELECT value FROM att_organization WHERE key=?', [k])) ?? d;
-const maxShiftSecs = async () => Math.max(1, Number(await setting('max_shift_hours', '18'))) * 3600;
 
 async function me(c: Ctx) {
   if (!c.sess.uid) return null;
@@ -44,30 +35,14 @@ const publicMe = (u: any) => u && ({
   id: u.id, full_name: u.full_name, username: u.username, role: u.role, must_change_password: !!u.must_change_password,
   can_apply_leave: ROLES_CAN_APPLY_LEAVE.includes(u.role), is_supervisor: !!u.is_supervisor, is_hr: !!u.is_hr,
   is_approver: isApprover(u), can_record_exit: isApprover(u) });
-const badgeCounts = async (_u: any) => ({ leave: 0, exit: 0 });   // leave + exit permission arrive in the next phase
-
-/* ---------- clock state (timecalc.php: user_state) ---------- */
-function stateOf(e: any, maxs: number) {
-  if (!e || e.type === 'out') return { state: 'out', since: e?.at ?? null };
-  if (nowSecs() - epoch(e.at) > maxs) return { state: 'out', since: null };
-  return { state: e.type === 'break_start' ? 'break' : 'in', since: e.at };
-}
-async function teamStatus() {
-  const maxs = await maxShiftSecs();
-  const last = await rows('SELECT DISTINCT ON (user_id) user_id, type, at FROM att_time_entries ORDER BY user_id, at DESC, id DESC');
-  const byUser = new Map(last.map(e => [e.user_id, e]));
-  const users = await rows(`SELECT u.id, u.full_name, u.position, b.name AS branch FROM att_users u LEFT JOIN att_branches b ON b.id=u.branch_id WHERE u.active=1 ORDER BY lower(u.full_name)`);
-  return users.map(u => { const s = stateOf(byUser.get(u.id), maxs); return { id: u.id, name: u.full_name, position: u.position, branch: u.branch, state: s.state, since: s.since }; });
-}
 
 /* ---------- actions ---------- */
-type Handler = (c: Ctx) => Promise<any>;
 
 const session: Handler = async c => {
   const needs = !(await val("SELECT COUNT(*) FROM att_users WHERE role='admin'"));
   const u = c.user;
   return { user: publicMe(u), needs_setup: needs, csrf: c.sess.csrf, server_time: nowSecs(),
-    app: { name: await setting('app_name', 'Nurkidz Attendance'), exit_form_url: await setting('exit_form_url') }, badges: u ? await badgeCounts(u) : null };
+    app: { name: await setting('app_name', 'Nurkidz Attendance'), exit_form_url: await setting('exit_form_url') }, badges: u ? await badgeCounts(u) : null, custom_pages: u && !u.must_change_password ? await menuPages(u) : [] };
 };
 
 const setup: Handler = async c => {
@@ -154,6 +129,7 @@ const people: Handler = async c => {
   return { people: out, branches: await rows('SELECT id, name FROM att_branches'), schedules: await rows('SELECT id, name FROM att_schedules') };
 };
 
+const parseExtra = (t: string) => { const o: any = {}; for (const line of t.split(/\r?\n/)) { const i = line.indexOf(':'); if (i < 1) continue; const k = line.slice(0, i).trim().slice(0, 60), v = line.slice(i + 1).trim().slice(0, 300); if (k) o[k] = v; } return o; };
 const personSave: Handler = async c => {
   const m = requireAdmin(c), id = int(c, 'id'), role = str(c, 'role', true);
   if (!['admin', 'staff', 'user'].includes(role)) fail('Invalid role');
@@ -162,6 +138,7 @@ const personSave: Handler = async c => {
     position: str(c, 'position', false, 80), join_date: str(c, 'join_date'), branch_id: int(c, 'branch_id') || null, schedule_id: int(c, 'schedule_id') || null,
     basic_salary: Math.max(0, Number(c.body.basic_salary ?? 0)) || 0, emergency_name: str(c, 'emergency_name', false, 100), emergency_phone: str(c, 'emergency_phone', false, 30),
     is_supervisor: c.body.is_supervisor ? 1 : 0, is_hr: c.body.is_hr ? 1 : 0, supervisor_id: int(c, 'supervisor_id') || null };
+  const extra = parseExtra(str(c, 'extra', false, 3000));
   if (f.supervisor_id && (f.supervisor_id === id || !(await val('SELECT 1 FROM att_users WHERE id=?', [f.supervisor_id])))) fail('Please choose a different supervisor');
   checkUsername(f.username);
   if (f.join_date !== '') checkDate(f.join_date);
@@ -183,6 +160,7 @@ const personSave: Handler = async c => {
   } else {
     await run(`INSERT INTO att_users (${keys.join(',')}, password_hash, must_change_password) VALUES (${keys.map(() => '?').join(',')}, ?, 1)`, [...vals, bcrypt.hashSync(pass, 10)]);
   }
+  await run('UPDATE att_users SET custom=?::jsonb WHERE username=?', [JSON.stringify(extra), f.username]);
   await run('SELECT att_link_employees()').catch(() => {});   // link to the payroll employee (IC number, then exact name)
   return { ok: true };
 };
@@ -193,33 +171,6 @@ const personDelete: Handler = async c => {
   await run('DELETE FROM att_users WHERE id=?', [id]); return { ok: true };
 };
 
-/* ---------- Dashboard support: settings, holidays/leave list, hours graph ---------- */
-const range = (c: Ctx): [string, string] => {
-  const q = c.req.nextUrl.searchParams, from = checkDate(q.get('from') || today()), to = checkDate(q.get('to') || from);
-  if (to < from || (Date.parse(to) - Date.parse(from)) / 86400000 > 370) fail('Invalid date range');
-  return [from, to];
-};
-const settings: Handler = async c => {
-  const m = requireLogin(c); const org: any = {};
-  for (const r of await rows('SELECT key, value FROM att_organization')) if (m.role === 'admin' || !r.key.startsWith('smtp_')) org[r.key] = r.value;
-  delete org.smtp_pass;   // secrets never leave the server
-  return { schedules: await rows('SELECT * FROM att_schedules ORDER BY id'), holidays: await rows('SELECT * FROM att_holidays ORDER BY date'),
-    branches: await rows('SELECT * FROM att_branches ORDER BY id'), activities: await rows('SELECT * FROM att_activities ORDER BY name'),
-    projects: await rows('SELECT * FROM att_projects ORDER BY name'), leave_types: await rows('SELECT * FROM att_leave_types ORDER BY id'),
-    organization: org, member_count: Number(await val('SELECT COUNT(*) FROM att_users WHERE active=1')) };
-};
-const leaveFeed: Handler = async c => {   // leave requests arrive in the next update; holidays work now
-  requireLogin(c); const [from, to] = range(c);
-  return { leaves: [], holidays: await rows('SELECT * FROM att_holidays WHERE date BETWEEN ? AND ? ORDER BY date', [from, to]) };
-};
-const graphs: Handler = async c => {
-  requireLogin(c); const [from, to] = range(c);
-  const sum = new Map((await rows(`SELECT day::text AS d, SUM(worked_s) AS w, SUM(break_s) AS b, SUM(overtime_s) AS o FROM att_daily_summary WHERE day BETWEEN ?::date AND ?::date GROUP BY day`, [from, to])).map(r => [r.d, r]));
-  const hol = new Map((await rows('SELECT date, name FROM att_holidays WHERE date BETWEEN ? AND ?', [from, to])).map(r => [r.date, r.name]));
-  const daily: any[] = []; for (let d = from; d <= to; d = addDays(d, 1)) { const r: any = sum.get(d); daily.push({ date: d, worked: Number(r?.w ?? 0), break: Number(r?.b ?? 0), overtime: Number(r?.o ?? 0), holiday: hol.get(d) ?? null }); }
-  return { daily, activities: [], projects: [] };   // activity / project totals come in the next update
-};
-
 const ping: Handler = async () => {
   try { return { ok: true, database: 'connected', time: await val('SELECT now()::text'), att_tables: Number(await val("SELECT COUNT(*) FROM pg_tables WHERE tablename LIKE 'att\\_%'")), session_secret: !!process.env.SESSION_SECRET }; }
   catch (e: any) { return { ok: false, database: 'FAILED', reason: String(e?.message || e).replace(/postgres(ql)?:\/\/\S+/g, '[hidden]') }; }
@@ -228,7 +179,8 @@ const ROUTES: Record<string, ['GET' | 'POST', Handler]> = {
   ping: ['GET', ping],
   session: ['GET', session], setup: ['POST', setup], login: ['POST', login], logout: ['POST', logout], presence: ['GET', presence],
   change_password: ['POST', changePassword], home: ['GET', home], clock: ['POST', clock],
-  people: ['GET', people], settings: ['GET', settings], leave_feed: ['GET', leaveFeed], graphs: ['GET', graphs], person_save: ['POST', personSave], person_delete: ['POST', personDelete],
+  people: ['GET', people], person_save: ['POST', personSave], person_delete: ['POST', personDelete],
+  ...LEAVE_ROUTES, ...TIME_ROUTES, ...EXIT_ROUTES, ...PORTAL_ROUTES, ...ADMIN_ROUTES, ...PAYSLIP_ROUTES, ...PAGE_ROUTES, ...IMPORT_ROUTES,
 };
 
 /* ---------- entry point ---------- */
@@ -239,20 +191,20 @@ async function handleInner(req: NextRequest, method: 'GET' | 'POST') {
   let res: NextResponse;
   try {
     const route = ROUTES[action];
-    if (!route) fail('This part of the website is being moved to the new server and will be added in the next update.', 501);
+    if (!route) fail('Unknown request', 404);
     if (route[0] !== method) fail('Unknown request', 404);
     if (method === 'POST') c.body = await req.json().catch(() => ({}));
     c.user = await me(c);
     if (method === 'POST' && !same(c.sess.csrf, req.headers.get('x-csrf-token') || '')) fail('Your page is out of date. Please refresh.', 419);
     if (c.user?.must_change_password && !['session', 'change_password', 'logout', 'login'].includes(action)) fail('Please change your temporary password first', 403);
     if (c.user && action !== 'logout' && nowSecs() - Number(c.user.last_seen ?? 0) >= 30) await run('UPDATE att_users SET last_seen=?, signed_out=0 WHERE id=?', [nowSecs(), c.user.id]);
-    res = NextResponse.json(await route[1](c));
+    const out = await route[1](c); res = out instanceof Response ? new NextResponse(out.body, { status: out.status, headers: out.headers }) : NextResponse.json(out);
   } catch (e: any) {
     const known = e instanceof ApiError; if (!known) console.error(e);
     res = NextResponse.json({ error: known ? e.message : 'Server problem. Please try again, or check the Vercel logs.' }, { status: known ? e.code : 500 });
   }
   if (c.changed) res.cookies.set('nk', sign(c.sess), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: SESSION_DAYS * 86400 });
-  res.headers.set('Cache-Control', 'no-store');
+  if (!res.headers.has('Cache-Control')) res.headers.set('Cache-Control', 'no-store');
   return res;
 }
 async function handle(req: NextRequest, method: 'GET' | 'POST') { begin(); try { return await handleInner(req, method); } finally { await finish(); } }

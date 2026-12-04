@@ -1,0 +1,7 @@
+PHASE 3 GUIDE - see the chat message for the full step-by-step. Short version:
+ 1. Supabase > SQL Editor > New query > paste supabase/6_phase3.sql > Run. The last table must show 5 x "ok".
+ 2. GitHub: upload the CONTENTS of this folder to the repository (Add file > Upload files), replace when asked, Commit.
+ 3. Vercel redeploys by itself (about 1-2 minutes). Check Deployments shows "Ready".
+ 4. Attendance website > Settings > Email notifications > Edit sender settings: paste the Gmail App password > Send a test email.
+ 5. Attendance > People > Import from Excel (or "Load employees from Payroll Main"). Check email, password, role. Confirm.
+ 6. Payroll Main > Settings > Integrations: paste the Attendance website address and Save.

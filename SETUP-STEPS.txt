@@ -1,0 +1,4 @@
+Follow the step-by-step guide in the chat. In short:
+1. Supabase: copy the "Transaction pooler" connection string  -> Vercel variable DATABASE_URL
+2. Vercel variables: DATABASE_URL, SESSION_SECRET (long random text), SETUP_CODE (short code you choose)
+3. Open the site, create the first admin with the setup code.

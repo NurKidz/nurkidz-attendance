@@ -25,8 +25,6 @@ async function me(c: Ctx) {
   const u = await row('SELECT * FROM att_users WHERE id=? AND active=1', [c.sess.uid]);
   return u && u.session_version == (c.sess.ver ?? 0) ? u : null;
 }
-const requireLogin = (c: Ctx) => c.user ?? fail('Please log in', 401);
-const requireAdmin = (c: Ctx) => { const u = requireLogin(c); if (u.role !== 'admin') fail('Only admin can do this', 403); return u; };
 async function signIn(c: Ctx, u: any) {
   c.sess = { csrf: rand(), uid: u.id, ver: u.session_version, exp: nowSecs() + SESSION_DAYS * 86400 }; c.changed = true;
   await run('UPDATE att_users SET last_seen=?, signed_out=0 WHERE id=?', [nowSecs(), u.id]);

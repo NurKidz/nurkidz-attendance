@@ -85,7 +85,7 @@ function tick() {
   const el = $('#liveTime'); if (!el) return;
   const now = serverNow();
   el.textContent = new Intl.DateTimeFormat('en-GB', { timeZone: MY, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(now);
-  $('#liveDate').textContent = new Intl.DateTimeFormat('en-GB', { timeZone: MY, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+  $('#liveDate').textContent = new Intl.DateTimeFormat(NKI18N.lang === 'ms' ? 'ms-MY' : 'en-GB', { timeZone: MY, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
   const extra = Math.floor((Date.now() - D.loaded) / 1000), h = D.home;
   if ($('#sumWork')) { $('#sumWork').textContent = hm(h.today.worked + (h.state === 'in' ? extra : 0)); $('#sumBreak').textContent = hm(h.today.break + (h.state === 'break' ? extra : 0)); }
 }

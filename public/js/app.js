@@ -60,7 +60,7 @@ function authScreen(mode) {
     <aside class="auth-hero"><div class="auth-hero-in"><div class="auth-brand">${logo}<strong>${S.app.name}</strong></div>
       <h2>Everything your team needs, in one place.</h2><p>Attendance, leave, exit permission and payroll for Nurkidz, simple to use and easy to follow.</p>
       <ul>${perks.map(([i, t, d]) => html`<li><span>${ico(i, 20)}</span><div><strong>${t}</strong><small>${d}</small></div></li>`)}</ul></div></aside>
-    <div class="auth-panel"><div class="auth-card">${logo}<p class="brand">${S.app.name}</p><h1>${title}</h1><p class="auth-text">${text}</p>
+    <div class="auth-panel"><div class="auth-lang">${new Safe(NKI18N.switchHtml())}</div><div class="auth-card">${logo}<p class="brand">${S.app.name}</p><h1>${title}</h1><p class="auth-text">${text}</p>
     <form>${fields.map(field)}<p class="error" role="alert"></p><button class="btn block">${button}</button>
     ${mode === 'password' ? html`<button type="button" class="btn ghost block" id="out">Log out</button>` : ''}</form></div></div></div>`);
   $('#root form').onsubmit = async e => {
@@ -81,7 +81,7 @@ function shell() {
     <header class="topbar"><button class="icon-btn" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="side"><span class="burger"></span></button>
       <span class="top-logo">${logo}</span>
       <div class="top-title"><h1 id="pageTitle"></h1><p id="pageDate">${fmt(today(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
-      <button type="button" class="bell" id="bell" aria-label="Nothing waiting for your approval">${ico('bell', 21)}<span class="bell-dot"></span></button>
+      ${new Safe(NKI18N.switchHtml())}<button type="button" class="bell" id="bell" aria-label="Nothing waiting for your approval">${ico('bell', 21)}<span class="bell-dot"></span></button>
       <div class="me"><div><strong>${S.user.full_name}</strong>${badge(S.user.role, 'role-' + S.user.role)}</div>${avatar(S.user.full_name, S.user.id)}</div></header>
     <nav id="side" aria-label="Main menu">
       <div class="side-head">${logo}<strong>${S.app.name}</strong></div>

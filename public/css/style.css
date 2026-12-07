@@ -563,3 +563,15 @@ table.imp .f-email { min-width: 190px; } table.imp .f-role { min-width: 140px; }
 table.imp td { vertical-align: top; }
 label.inline { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; } label.inline select { max-width: 260px; }
 .muted { color: var(--muted); }
+
+/* ===== Language switch (EN | BM) ===== */
+.langsw { display: inline-flex; border: 1px solid var(--line, #d6dfef); border-radius: 10px; overflow: hidden; background: #fff; flex: none; }
+.langsw button { padding: 7px 11px; font: 700 12px/1 var(--head, inherit); letter-spacing: .04em; color: #52627d; background: #fff; border: 0; cursor: pointer; width: auto; }
+.langsw button + button { border-left: 1px solid var(--line, #d6dfef); }
+.langsw button[aria-pressed="true"] { background: var(--navy, #0f1f3d); color: #fff; }
+.auth-lang { position: absolute; top: 14px; right: 16px; z-index: 2; }
+.auth-panel { position: relative; }
+/* phones: wide tab rows scroll sideways instead of stretching the page */
+.actions > .tabs, .page-bar .tabs { min-width: 0; max-width: 100%; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+.actions, .page-bar { min-width: 0; max-width: 100%; }
+@media (max-width: 700px) { .actions > .tabs { width: 100%; } .tabs button { padding: 7px 12px; } }

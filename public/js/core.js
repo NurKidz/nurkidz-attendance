@@ -77,7 +77,7 @@ const addDays = (d, n) => { const x = asDate(d); x.setUTCDate(x.getUTCDate() + n
 const addMonths = (d, n) => { const x = asDate(d.slice(0, 7) + '-01'); x.setUTCMonth(x.getUTCMonth() + n); return iso(x); };
 const weekStart = d => addDays(d, -asDate(d).getUTCDay());
 const monthRange = d => [d.slice(0, 7) + '-01', addDays(addMonths(d, 1), -1)];
-const fmt = (d, o = { day: 'numeric', month: 'short', year: 'numeric' }) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...o }).format(asDate(d));
+const fmt = (d, o = { day: 'numeric', month: 'short', year: 'numeric' }) => new Intl.DateTimeFormat(NKI18N.lang === 'ms' ? 'ms-MY' : 'en-GB', { timeZone: 'UTC', ...o }).format(asDate(d));
 const clockOf = s => s ? s.slice(11, 16) : '';
 const hm = sec => { const m = Math.floor(sec / 60); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
 const span = (a, b) => a === b ? fmt(a) : `${fmt(a, { day: 'numeric', month: 'short' })} to ${fmt(b)}`;

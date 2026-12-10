@@ -1,19 +1,19 @@
 // ===== EXIT PERMISSION =====
 // 1. The staff member fills in the request form here and signs it (draw or upload).
 // 2. The supervisor approves.   3. HR (or admin) approves.   4. Anyone involved can print the form or save it as a PDF.
-const X = { tab: 'pending' };
+const X = { tab: 'pending', q: '', month: '', page: 1, per: 20 };
 const EXIT_TABS = [['pending', 'Waiting for approval'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['all', 'All']];
 const exitLabel = s => ({ pending: 'Waiting for approval', approved: 'Approved', rejected: 'Rejected' }[s] || s);
-const exitFilter = (items, k) => k === 'all' ? items : items.filter(i => i.status === k);
-const exitTabs = (name, items, active, list = EXIT_TABS) => tabs(name, list.map(([k, l]) => [k, html`${l} <span class="count ${k}">${exitFilter(items, k).length}</span>`]), active);
+const exitTabs = (name, counts, active, list = EXIT_TABS) => tabs(name, list.map(([k, l]) => [k, html`${l} <span class="count ${k}">${counts[k] ?? 0}</span>`]), active);
+const exitQuery = (o) => ({ tab: o.tab, q: o.q || '', month: o.month || '', page: o.page || 1, per: o.per });
 const stepLabel = s => ({ pending: 'Waiting', approved: 'Approved', rejected: 'Rejected' }[s] || s);
 
 const EXIT_HEADS = ['Date', 'Name', 'Time', 'Purpose', 'Supervisor', 'HR', 'Status', 'Action'];
 function exitRows(items, compact = false) {
   return items.map(e => html`<tr>
-    <td>${fmt(e.exit_date)}</td>
+    <td style="white-space:nowrap">${fmt(e.exit_date)}</td>
     <td>${e.name}<small>${e.position}</small></td>
-    <td>${e.start_time} to ${e.end_time}</td>
+    <td style="white-space:nowrap">${e.start_time} to ${e.end_time}</td>
     <td>${e.purpose}${e.has_doctor ? html`<small>With doctor's stamp and signature</small>` : ''}</td>
     <td>${badge(stepLabel(e.sup_status), e.sup_status)}<small>${e.sup_by_name || e.supervisor_now || e.supervisor_name || 'Not set'}</small>${e.sup_note ? html`<small>${e.sup_note}</small>` : ''}</td>
     <td>${badge(stepLabel(e.hr_status), e.hr_status)}${e.hr_by_name ? html`<small>${e.hr_by_name}</small>` : ''}${e.hr_note ? html`<small>${e.hr_note}</small>` : ''}</td>
@@ -164,7 +164,7 @@ async function exitPrint(id) {
 }
 
 // Buttons inside the lists (page and dashboard share this)
-function bindExit(root, d) {
+function bindExit(root, d, reload = route) {
   on(root, '[data-xapprove]', b => exitApprove(d.items.find(i => i.id == b.dataset.id), b.dataset.xapprove));
   on(root, '[data-xreject]', b => attempt(async () => {
     const note = prompt('Why is it rejected? (optional)'); if (note === null) return;
@@ -192,33 +192,50 @@ function exitEdit(e) {
     });
 }
 
-// ----- Page: Exit permission -----
+// ----- Page: Exit permission (search, month filter and pages, so a long list stays easy to use) -----
+const xPager = d => d.total === 0 ? '' : html`<div class="pager-bar"><span class="sub">Showing ${(d.page - 1) * d.per + 1} to ${Math.min(d.total, d.page * d.per)} of ${d.total}</span>
+  <div class="btn-row"><button class="btn ghost small" data-xpg="${d.page - 1}" ${d.page <= 1 ? new Safe('disabled') : ''}>Previous</button>
+  <span class="pg-now">Page ${d.page} of ${d.pages}</span>
+  <button class="btn ghost small" data-xpg="${d.page + 1}" ${d.page >= d.pages ? new Safe('disabled') : ''}>Next</button></div></div>`;
 pages.exitpass = async root => {
-  const d = await api('exit_list');
   put(root, html`
-    <div class="page-bar">${exitTabs('xp', d.items, X.tab)}
+    <div class="page-bar"><div id="xTabs"></div>
       <div class="actions"><button class="btn" id="xAdd">New exit request</button>${csvBtn('exit')}</div></div>
     <section class="card">
       <p class="notice"><strong>How it works:</strong> 1. The staff member fills in the request form here and signs it. 2. The supervisor approves. 3. HR or admin approves. 4. Press <b>Print / PDF</b> on any request to print the form or save it as a PDF.</p>
-      <div id="xBody"></div>
+      <div class="filters"><input type="search" id="xSearch" placeholder="Search name, purpose or date" aria-label="Search exit permission" value="${X.q}">
+        <label class="inline">Month <input type="month" id="xMonth" value="${X.month}"></label>
+        <button class="btn ghost small" id="xClear">Clear filters</button></div>
+      <div id="xBody"></div><div id="xPager"></div>
     </section>`);
-  bindTabs(root, 'xp', t => { X.tab = t; route(); });
-  $('#xAdd').onclick = () => exitNewForm(d);
-  put($('#xBody'), table(EXIT_HEADS, exitRows(exitFilter(d.items, X.tab)), 'No exit permission in this tab.'));
-  bindExit($('#xBody'), d);
+  let members = [], seq = 0;
+  const load = async () => {
+    const my = ++seq, d = await api('exit_list', exitQuery(X)); if (my !== seq || !$('#xBody')) return;
+    members = d.members; X.page = d.page;
+    put($('#xTabs'), exitTabs('xp', d.counts, X.tab));
+    bindTabs($('#xTabs'), 'xp', t => { X.tab = t; X.page = 1; load(); });
+    put($('#xBody'), table(EXIT_HEADS, exitRows(d.items), X.q || X.month ? 'No exit permission matches your search.' : 'No exit permission in this tab.'));
+    put($('#xPager'), xPager(d));
+    on($('#xPager'), '[data-xpg]', b => { X.page = +b.dataset.xpg; load(); $('#xBody').scrollIntoView({ block: 'start' }); });
+    bindExit($('#xBody'), d, load);
+  };
+  let t0; $('#xSearch').oninput = e => { clearTimeout(t0); t0 = setTimeout(() => { X.q = e.target.value; X.page = 1; attempt(load); }, 300); };
+  $('#xMonth').onchange = e => { X.month = e.target.value; X.page = 1; attempt(load); };
+  $('#xClear').onclick = () => { X.q = ''; X.month = ''; X.page = 1; $('#xSearch').value = ''; $('#xMonth').value = ''; attempt(load); };
+  $('#xAdd').onclick = async () => exitNewForm(await api('exit_list', { per: 5 }));
+  await load();
 };
 
 // ----- Dashboard card, shown above "Tracked hours" -----
 async function drawExit() {
   const card = $('#exitCard'); if (!card) return;
-  const d = await api('exit_list');
+  const d = await api('exit_list', { tab: D.exitTab, per: 6 });
   if (!card.isConnected) return;
-  const tab = D.exitTab;
   put(card, html`
     <div class="card-head"><div><h2>Exit permission</h2><p class="sub">Staff leaving work during working hours. The supervisor and HR approve each request.</p></div>
-      <div class="actions">${exitTabs('exit', d.items, tab, EXIT_TABS.filter(t => t[0] !== 'rejected'))}
+      <div class="actions">${exitTabs('exit', d.counts, D.exitTab, EXIT_TABS.filter(t => t[0] !== 'rejected'))}
         <button class="btn small" id="xAddDash">New exit request</button><a class="btn ghost small" href="#exitpass">View all</a></div></div>
-    ${table(EXIT_HEADS, exitRows(exitFilter(d.items, tab).slice(0, 6), true), 'Nothing in this tab.')}`);
+    ${table(EXIT_HEADS, exitRows(d.items, true), 'Nothing in this tab.')}`);
   bindTabs(card, 'exit', t => { D.exitTab = t; attempt(drawExit); });
   $('#xAddDash').onclick = () => exitNewForm(d);
   bindExit(card, d);

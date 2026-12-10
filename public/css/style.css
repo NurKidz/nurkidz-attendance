@@ -580,3 +580,8 @@ label.inline { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px
 .sigbox { display: grid; gap: 6px; } .sigl { font-weight: 600; font-size: .9rem; }
 .sigpad { width: 100%; max-width: 560px; height: 160px; background: #fff; border: 2px dashed #94a3b8; border-radius: 10px; touch-action: none; cursor: crosshair; display: block; }
 .sigup { cursor: pointer; }
+
+/* exit permission list: search, month filter and page buttons */
+.filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 4px 0 12px; } .filters input[type=search] { flex: 1 1 220px; min-width: 0; }
+.filters .inline { display: flex; gap: 6px; align-items: center; font-size: .9rem; }
+.pager-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin-top: 12px; } .pager-bar .btn-row { align-items: center; } .pg-now { font-weight: 600; font-size: .9rem; }

@@ -228,6 +228,8 @@ window.NK_MS = {
   'Only your own waiting requests can be cancelled': 'Hanya permohonan anda yang masih menunggu boleh dibatalkan', 'This exit permission is already requested': 'Kebenaran keluar ini sudah dimohon',
   'This step was already decided': 'Langkah ini sudah diputuskan', 'You can only make a request for your own team': 'Anda hanya boleh membuat permohonan untuk pasukan anda sendiri', 'You can only make a request for yourself': 'Anda hanya boleh membuat permohonan untuk diri sendiri',
   'You cannot decide this step. It may already be decided, or it is not yours to approve.': 'Anda tidak boleh memutuskan langkah ini. Mungkin sudah diputuskan, atau bukan hak anda untuk meluluskan.',
+  'Search name, purpose or date': 'Cari nama, tujuan atau tarikh', 'Search exit permission': 'Cari kebenaran keluar', 'Month': 'Bulan', 'Clear filters': 'Kosongkan penapis',
+  'No exit permission matches your search.': 'Tiada kebenaran keluar yang sepadan dengan carian anda.', 'Previous': 'Sebelum', 'Next': 'Seterusnya',
 };
 // Messages and labels that contain a number or a name. $1, $2 are the parts that changed.
 window.NK_MS_RULES = [];
@@ -269,3 +271,6 @@ _s(/^(.+) \((.+)\)$/, (a, h) => `${a} (${h})`);
 _s(/^The (.+) is too big \(maximum 3 MB\)$/, w => `${({'form picture':'Gambar borang',"doctor's stamp picture":'Gambar cop doktor','signature':'Tandatangan'})[w] || w} terlalu besar (maksimum 3 MB)`);
 _s(/^The (.+) must be a JPG, PNG or WEBP image$/, w => `${({'form picture':'Gambar borang',"doctor's stamp picture":'Gambar cop doktor','signature':'Tandatangan'})[w] || w} mestilah imej JPG, PNG atau WEBP`);
 _s(/^Approve as (.+)$/, w => `Lulus sebagai ${w === 'HR' ? 'HR' : 'penyelia'}`);
+
+_s(/^Showing (\d+) to (\d+) of (\d+)$/, (a, b, n) => `Memaparkan ${a} hingga ${b} daripada ${n}`);
+_s(/^Page (\d+) of (\d+)$/, (a, n) => `Halaman ${a} daripada ${n}`);

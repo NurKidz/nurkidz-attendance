@@ -33,10 +33,21 @@ const present = (v: any, list: any[]) => list.map(e => {
 
 const exitList: Handler = async c => {
   const u = requireLogin(c), all = isHr(u);
-  const items = await rows(EXIT_SELECT + (all ? '' : ` WHERE e.user_id=${Number(u.id)} OR u.supervisor_id=${Number(u.id)}`) + " ORDER BY (e.status='pending') DESC, e.exit_date DESC, e.start_time DESC LIMIT 300");
+  const tab = ['pending', 'approved', 'rejected'].includes(q(c, 'tab', '')) ? q(c, 'tab', '') : 'all';
+  const per = Math.min(100, Math.max(5, Number(q(c, 'per', '20')) || 20)), search = q(c, 'q', '').trim().slice(0, 60).toLowerCase(), month = /^\d{4}-\d{2}$/.test(q(c, 'month', '')) ? q(c, 'month', '') : '';
+  // who may see what, then the search and month filters (counts for the tabs follow the same filters)
+  let where = all ? '1=1' : `(e.user_id=${Number(u.id)} OR u.supervisor_id=${Number(u.id)})`; const args: any[] = [];
+  if (search) { where += ' AND (lower(u.full_name) LIKE ? OR lower(e.purpose) LIKE ? OR lower(u.position) LIKE ? OR e.exit_date LIKE ?)'; const l = '%' + search.replace(/[%_]/g, '') + '%'; args.push(l, l, l, l); }
+  if (month) { where += ' AND e.exit_date LIKE ?'; args.push(month + '%'); }
+  const base = 'FROM att_exit_permissions e JOIN att_users u ON u.id=e.user_id WHERE ' + where;
+  const counts: any = { pending: 0, approved: 0, rejected: 0, all: 0 };
+  for (const r of await rows('SELECT e.status AS s, COUNT(*) AS n ' + base + ' GROUP BY e.status', args)) { counts[r.s] = Number(r.n); counts.all += Number(r.n); }
+  const total = counts[tab], pages = Math.max(1, Math.ceil(total / per)), page = Math.min(pages, Math.max(1, Number(q(c, 'page', '1')) || 1));
+  const ids = (await rows('SELECT e.id ' + base + (tab === 'all' ? '' : ' AND e.status=?') + " ORDER BY (e.status='pending') DESC, e.exit_date DESC, e.start_time DESC, e.id DESC LIMIT " + per + ' OFFSET ' + (page - 1) * per, tab === 'all' ? args : [...args, tab])).map((r: any) => Number(r.id));
+  const items = ids.length ? await rows(EXIT_SELECT + ` WHERE e.id IN (${ids.join(',')}) ORDER BY (e.status='pending') DESC, e.exit_date DESC, e.start_time DESC, e.id DESC`) : [];
   const members = all ? await rows('SELECT id, full_name FROM att_users WHERE active=1 ORDER BY lower(full_name)')
     : isApprover(u) ? await rows('SELECT id, full_name FROM att_users WHERE active=1 AND (supervisor_id=? OR id=?) ORDER BY lower(full_name)', [u.id, u.id]) : [];
-  return { items: present(u, items), members, can_record: members.length > 1 || all };
+  return { items: present(u, items), members, can_record: members.length > 1 || all, counts, total, page, pages, per };
 };
 
 const mailRows = (e: any) => ({ Staff: e.name + (e.position ? ` (${e.position})` : ''), Date: niceDate(e.exit_date), 'Time out': `${e.start_time} to ${e.end_time}`, Purpose: e.purpose,

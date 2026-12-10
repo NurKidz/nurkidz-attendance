@@ -192,6 +192,42 @@ window.NK_MS = {
   // ---- days (short) ----
   'Sun': 'Ahd', 'Mon': 'Isn', 'Tue': 'Sel', 'Wed': 'Rab', 'Thu': 'Kha', 'Fri': 'Jum', 'Sat': 'Sab', 'S': 'A', 'M': 'I', 'T': 'S', 'W': 'R', 'F': 'J',
   'Sunday': 'Ahad', 'Monday': 'Isnin', 'Tuesday': 'Selasa', 'Wednesday': 'Rabu', 'Thursday': 'Khamis', 'Friday': 'Jumaat', 'Saturday': 'Sabtu',
+  // ---- exit permission request form (new) ----
+  'Waiting for approval': 'Menunggu kelulusan', 'Waiting': 'Menunggu', 'Supervisor': 'Penyelia', 'Not set': 'Belum ditetapkan',
+  'With doctor\'s stamp and signature': 'Dengan cop dan tandatangan doktor', 'Print / PDF': 'Cetak / PDF', 'View scan': 'Lihat imbasan', 'Cancel request': 'Batalkan permohonan',
+  'Approve (supervisor)': 'Lulus (penyelia)', 'Reject (supervisor)': 'Tolak (penyelia)', 'Approve (HR)': 'Lulus (HR)', 'Reject (HR)': 'Tolak (HR)',
+  'Clear': 'Padam', 'Upload picture of signature': 'Muat naik gambar tandatangan',
+  'New exit request': 'Permohonan keluar baharu',
+  'Fill in the form and sign it. Your supervisor and HR will approve it, and you get an email at each step. After you send it, use <b>Print / PDF</b> to keep a copy.': 'Isi borang dan tandatangan. Penyelia dan HR anda akan meluluskannya, dan anda menerima e-mel pada setiap langkah. Selepas dihantar, guna <b>Cetak / PDF</b> untuk menyimpan salinan.',
+  'Application': 'Permohonan', 'Staff member': 'Kakitangan', 'Applicant': 'Pemohon', 'Time out': 'Masa keluar', 'Time back (end)': 'Masa kembali (tamat)',
+  'Purpose': 'Tujuan', 'Short and clear. Maximum 240 characters.': 'Ringkas dan jelas. Maksimum 240 aksara.',
+  'Signature': 'Tandatangan', 'Signature of the applicant (if the person is present)': 'Tandatangan pemohon (jika orangnya hadir)', 'Your signature': 'Tandatangan anda',
+  "Doctor's stamp and signature": 'Cop dan tandatangan doktor',
+  "Only if you are going for treatment. Upload a picture of the doctor's stamp and signature (JPG, PNG or WEBP).": 'Hanya jika anda pergi mendapatkan rawatan. Muat naik gambar cop dan tandatangan doktor (JPG, PNG atau WEBP).',
+  'Picture of the doctor stamp (optional)': 'Gambar cop doktor (pilihan)', 'Scan or photo of a signed paper form (optional)': 'Imbasan atau gambar borang kertas yang ditandatangani (pilihan)',
+  'Approve it straight away (supervisor and HR steps)': 'Luluskan terus (langkah penyelia dan HR)', 'Send request': 'Hantar permohonan',
+  'Please sign the form (draw your signature or upload a picture of it)': 'Sila tandatangan borang (lukis tandatangan anda atau muat naik gambarnya)',
+  'Exit permission recorded and approved': 'Kebenaran keluar direkod dan diluluskan', 'Request sent. Your supervisor and HR have been notified.': 'Permohonan dihantar. Penyelia dan HR anda telah dimaklumkan.',
+  'Approve as HR': 'Lulus sebagai HR', 'Approve as supervisor': 'Lulus sebagai penyelia', 'Note (optional)': 'Catatan (pilihan)',
+  'Your signature (optional, shown on the printed form)': 'Tandatangan anda (pilihan, dipaparkan pada borang bercetak)', 'Approve': 'Lulus', 'Exit permission approved': 'Kebenaran keluar diluluskan',
+  'Why is it rejected? (optional)': 'Mengapa ditolak? (pilihan)', 'Exit permission rejected': 'Kebenaran keluar ditolak',
+  'Please allow pop-ups for this website, then press Print / PDF again.': 'Sila benarkan pop-up untuk laman web ini, kemudian tekan Cetak / PDF sekali lagi.',
+  'Signed form': 'Borang bertandatangan', 'Cancel this exit permission request?': 'Batalkan permohonan kebenaran keluar ini?', 'Request cancelled': 'Permohonan dibatalkan',
+  'Delete this exit permission record?': 'Padam rekod kebenaran keluar ini?', 'Edit exit permission': 'Edit kebenaran keluar',
+  'Admin edit. Tick "Start the approvals again" if the changes need a new approval from the supervisor and HR.': 'Edit admin. Tandakan "Mulakan semula kelulusan" jika perubahan memerlukan kelulusan baharu daripada penyelia dan HR.',
+  'Replace the picture of the signed paper form': 'Ganti gambar borang kertas yang ditandatangani', 'Picture of a signed paper form (optional)': 'Gambar borang kertas yang ditandatangani (pilihan)',
+  'Remove the saved picture': 'Buang gambar yang disimpan', 'Start the approvals again': 'Mulakan semula kelulusan', 'Save changes': 'Simpan perubahan', 'Changes saved': 'Perubahan disimpan',
+  '<strong>How it works:</strong> 1. The staff member fills in the request form here and signs it. 2. The supervisor approves. 3. HR or admin approves. 4. Press <b>Print / PDF</b> on any request to print the form or save it as a PDF.': '<strong>Cara ia berfungsi:</strong> 1. Kakitangan mengisi borang permohonan di sini dan menandatanganinya. 2. Penyelia meluluskan. 3. HR atau admin meluluskan. 4. Tekan <b>Cetak / PDF</b> pada mana-mana permohonan untuk mencetak borang atau menyimpannya sebagai PDF.',
+  'Staff leaving work during working hours. The supervisor and HR approve each request.': 'Kakitangan keluar semasa waktu bekerja. Penyelia dan HR meluluskan setiap permohonan.', 'View all': 'Lihat semua', 'Nothing in this tab.': 'Tiada apa-apa dalam tab ini.',
+  'This picture cannot be read. Please choose a JPG or PNG image.': 'Gambar ini tidak dapat dibaca. Sila pilih imej JPG atau PNG.',
+  'Is a supervisor: approves leave and exit permission requests of their team': 'Seorang penyelia: meluluskan permohonan cuti dan kebenaran keluar pasukan mereka',
+  'Is HR: gives the HR approval on leave and exit permission requests': 'Seorang HR: memberi kelulusan HR untuk permohonan cuti dan kebenaran keluar',
+  'Staff sends an exit permission request': 'Kakitangan menghantar permohonan kebenaran keluar', 'The supervisor, HR and the list get "approval needed". The staff member gets "we received your request".': 'Penyelia, HR dan senarai menerima "kelulusan diperlukan". Kakitangan menerima "kami telah menerima permohonan anda".',
+  'Exit permission approved or rejected': 'Kebenaran keluar diluluskan atau ditolak', 'After the supervisor step the staff member gets "in progress" and HR gets "approval needed". At the end the staff member, supervisor, HR and the list get the result.': 'Selepas langkah penyelia, kakitangan menerima "dalam proses" dan HR menerima "kelulusan diperlukan". Akhirnya kakitangan, penyelia, HR dan senarai menerima keputusan.',
+  'Invalid approval step': 'Langkah kelulusan tidak sah', 'Invalid status': 'Status tidak sah', 'Invalid time': 'Masa tidak sah', 'Not found': 'Tidak dijumpai', 'Request not found': 'Permohonan tidak dijumpai',
+  'Only your own waiting requests can be cancelled': 'Hanya permohonan anda yang masih menunggu boleh dibatalkan', 'This exit permission is already requested': 'Kebenaran keluar ini sudah dimohon',
+  'This step was already decided': 'Langkah ini sudah diputuskan', 'You can only make a request for your own team': 'Anda hanya boleh membuat permohonan untuk pasukan anda sendiri', 'You can only make a request for yourself': 'Anda hanya boleh membuat permohonan untuk diri sendiri',
+  'You cannot decide this step. It may already be decided, or it is not yours to approve.': 'Anda tidak boleh memutuskan langkah ini. Mungkin sudah diputuskan, atau bukan hak anda untuk meluluskan.',
 };
 // Messages and labels that contain a number or a name. $1, $2 are the parts that changed.
 window.NK_MS_RULES = [];
@@ -229,3 +265,7 @@ _s(/^Supervisor: (.+)$/, n => `Penyelia: ${n}`);
 _s(/^HR: (.+)$/, n => `HR: ${n}`);
 _s(/^(\d+) leave request\(s\) waiting for approval$/, n => `${n} permohonan cuti menunggu kelulusan`);
 _s(/^(.+) \((.+)\)$/, (a, h) => `${a} (${h})`);
+
+_s(/^The (.+) is too big \(maximum 3 MB\)$/, w => `${({'form picture':'Gambar borang',"doctor's stamp picture":'Gambar cop doktor','signature':'Tandatangan'})[w] || w} terlalu besar (maksimum 3 MB)`);
+_s(/^The (.+) must be a JPG, PNG or WEBP image$/, w => `${({'form picture':'Gambar borang',"doctor's stamp picture":'Gambar cop doktor','signature':'Tandatangan'})[w] || w} mestilah imej JPG, PNG atau WEBP`);
+_s(/^Approve as (.+)$/, w => `Lulus sebagai ${w === 'HR' ? 'HR' : 'penyelia'}`);

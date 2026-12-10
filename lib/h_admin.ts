@@ -45,8 +45,7 @@ const upsertOrg = (k: string, v: string) => run('INSERT INTO att_organization (k
 const orgSave: Handler = async c => { requireAdmin(c); for (const k of ['name', 'registration_no', 'email', 'phone', 'website', 'about']) await upsertOrg(k, str(c, k, k === 'name', 2000)); return settings(c); };
 const sysettingsSave: Handler = async c => {
   requireAdmin(c); const n = Number(c.body.max_shift_hours); if (!(n >= 4 && n <= 48)) fail('Forgot-to-clock-out limit must be a number from 4 to 48');
-  const v: any = { app_name: str(c, 'app_name', true, 60), max_shift_hours: String(n), exit_form_url: str(c, 'exit_form_url', false, 300) };
-  if (v.exit_form_url !== '' && !/^https?:\/\//i.test(v.exit_form_url)) fail('The exit form link must start with http:// or https://');
+  const v: any = { app_name: str(c, 'app_name', true, 60), max_shift_hours: String(n) };
   for (const [k, x] of Object.entries(v)) await upsertOrg(k, String(x)); return settings(c);
 };
 
@@ -98,7 +97,7 @@ const exportCsv: Handler = async c => {
     if (type === 'tracked') return csv(`tracked-hours-${from}-to-${to}`, ['Date', 'Worked hours', 'Break hours', 'Overtime hours', 'Holiday'], g.daily.map((d: any) => [d.date, hrs(d.worked), hrs(d.break), hrs(d.overtime), d.holiday ?? '']));
     return csv(`${type}-${from}-to-${to}`, ['Name', 'Hours'], g[type].map((x: any) => [x.name, hrs(x.seconds)])); }
   if (type === 'leaves') { const [from, to] = range(c); return csv(`leave-${from}-to-${to}`, ['Name', 'Leave type', 'Start', 'End', 'Days', 'Status', 'Supervisor approval', 'HR approval', 'Reason'], (await leaveList(me, from, to, true)).map(l => [l.name, l.type, l.start_date, l.end_date, l.days, l.status, l.sup_status, l.hr_status, l.reason])); }
-  if (type === 'exit') return csv('exit-permission', ['Date', 'Name', 'Start', 'End', 'Purpose', 'Supervisor who signed', 'Doctor note', 'Status', 'Decided by', 'Decided at', 'Admin note'], (await exitRows()).map(e => [e.exit_date, e.name, e.start_time, e.end_time, e.purpose, e.supervisor_name, Number(e.has_doctor_note) ? 'Yes' : 'No', e.status, e.admin_by_name ?? '', e.admin_at ?? '', e.admin_note]));
+  if (type === 'exit') return csv('exit-permission', ['Date', 'Name', 'Start', 'End', 'Purpose', 'Supervisor', 'Supervisor approval', 'HR approval', 'Doctor stamp', 'Status', 'Decided at', 'Note'], (await exitRows()).map(e => [e.exit_date, e.name, e.start_time, e.end_time, e.purpose, e.supervisor_now ?? e.supervisor_name, e.sup_status, e.hr_status, Number(e.has_doctor_note) ? 'Yes' : 'No', e.status, e.admin_at ?? '', e.hr_note || e.sup_note || e.admin_note]));
   if (type === 'status') return csv('team-status', ['Name', 'Position', 'Branch', 'Status', 'Since'], (await teamStatus()).map(t => [t.name, t.position, t.branch ?? '', t.state, t.since ?? '']));
   if (type === 'timesheet' || type === 'approvals') { const w = await weekData(weekStart(checkDate(q(c, 'week', today()))));
     if (type === 'timesheet') return csv(`timesheet-week-${w.start}`, ['Name', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Total hours', 'Overtime hours'], w.members.map((m: any) => [m.name, ...m.days.map((d: any) => hrs(d.total)), hrs(m.total), hrs(m.overtime)]));

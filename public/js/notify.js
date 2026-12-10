@@ -5,8 +5,8 @@ const EVENT_FLOW = [
   ['timeoff', 'Staff applies for leave', 'Supervisor, HR and the list below get "approval needed". The staff member gets "we received your request".'],
   ['clock', 'One approval is done', 'The staff member and the list get "in progress". The person who still has to approve gets "your approval is needed".'],
   ['check', 'Leave approved or rejected', 'The staff member, supervisor, HR and the list get the result, with the reason if it was rejected.'],
-  ['exitpass', 'Exit permission recorded', 'Admin and the list get "approval needed". The staff member gets "being processed".'],
-  ['send', 'Exit permission decided', 'The staff member, the supervisor who recorded it and the list get approved or rejected.'],
+  ['exitpass', 'Staff sends an exit permission request', 'The supervisor, HR and the list get "approval needed". The staff member gets "we received your request".'],
+  ['send', 'Exit permission approved or rejected', 'After the supervisor step the staff member gets "in progress" and HR gets "approval needed". At the end the staff member, supervisor, HR and the list get the result.'],
 ];
 
 pages.notifications = async root => {

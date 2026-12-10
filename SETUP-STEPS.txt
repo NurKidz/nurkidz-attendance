@@ -9,3 +9,10 @@ Vercel > Settings > Environment Variables (all four names must exist):
 
 Supabase SQL Editor: run supabase/6_phase3.sql ONCE (new tables for payslips, custom pages, pictures).
 After uploading the files to GitHub, Vercel redeploys by itself. Then follow PHASE3-GUIDE.txt.
+
+
+EXIT PERMISSION UPDATE (10 Dec 2026)
+- In Supabase > SQL Editor, run supabase/10_exit_form.sql ONCE before using this version. It adds the supervisor and HR approval steps and the signature columns, and moves old exit permission records across (nothing is lost). It does not touch the Portal links.
+- Staff now fill in and sign the exit request inside Nurkidz Attendance (Exit permission > New exit request). The old pelepasan-keluar website is no longer used.
+- Every request has a Print / PDF button that opens a clean A4 form; choose "Save as PDF" in the print window to keep a file.
+- The old setting "exit_form_url" stays in the database but is no longer used or shown.

@@ -575,3 +575,8 @@ label.inline { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px
 .actions > .tabs, .page-bar .tabs { min-width: 0; max-width: 100%; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
 .actions, .page-bar { min-width: 0; max-width: 100%; }
 @media (max-width: 700px) { .actions > .tabs { width: 100%; } .tabs button { padding: 7px 12px; } }
+
+/* exit permission signature pad */
+.sigbox { display: grid; gap: 6px; } .sigl { font-weight: 600; font-size: .9rem; }
+.sigpad { width: 100%; max-width: 560px; height: 160px; background: #fff; border: 2px dashed #94a3b8; border-radius: 10px; touch-action: none; cursor: crosshair; display: block; }
+.sigup { cursor: pointer; }

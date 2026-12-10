@@ -3,6 +3,7 @@ import { rows, row, val, run, fail, now, today, checkDate } from '@/lib/server';
 import { Ctx, Handler, str, int, q, requireLogin, requireAdmin, requireHr, isHr, isApprover, range, niceDate, niceSpan } from '@/lib/ctx';
 import { leaveDays } from '@/lib/timecalc';
 import { sendMail, centralEmails, emailsOf, emailsWhere, without } from '@/lib/mail';
+import { exitCan } from '@/lib/h_exit';
 
 const LEAVE_SELECT = `SELECT r.*, u.full_name AS name, u.position, u.supervisor_id, sv.full_name AS supervisor_name, t.name AS type, sb.full_name AS sup_by_name, hb.full_name AS hr_by_name
   FROM att_leave_requests r JOIN att_users u ON u.id=r.user_id JOIN att_leave_types t ON t.id=r.leave_type_id
@@ -29,7 +30,9 @@ export const leaveList = async (v: any, from: string, to: string, withRejected =
 export async function badgeCounts(u: any) {
   let leave = 0;
   if (isApprover(u)) for (const l of await rows(`SELECT r.*, u.supervisor_id FROM att_leave_requests r JOIN att_users u ON u.id=r.user_id WHERE r.status='pending'`)) { const c = leaveCan(u, l); if (c.can_sup || c.can_hr) leave++; }
-  const exit = u.role === 'admin' ? Number(await val("SELECT COUNT(*) FROM att_exit_permissions WHERE status='pending'")) : 0;
+  let exit = 0;
+  // the badge must never stop the whole app if 10_exit_form.sql has not been run yet
+  if (isApprover(u)) try { for (const e of await rows(`SELECT e.id, e.user_id, e.status, e.sup_status, e.hr_status, u.supervisor_id FROM att_exit_permissions e JOIN att_users u ON u.id=e.user_id WHERE e.status='pending'`)) { const c = exitCan(u, e); if (c.can_sup || c.can_hr) exit++; } } catch { exit = 0; }
   return { leave, exit };
 }
 

@@ -71,8 +71,8 @@ function personForm(d, p) {
     { title: 'Leave and exit permission approvals', fields: [
       f('supervisor_id', "This person's supervisor", { type: 'select', wide: true, hint: 'Leave requests of this person go to this supervisor first, then to HR.',
         options: [['', 'Not set'], ...d.people.filter(x => +x.active && (+x.is_supervisor || x.role === 'admin') && x.id != p?.id).map(x => [x.id, x.full_name])] }),
-      f('is_supervisor', 'Is a supervisor: approves leave of their team and records signed exit permission forms', { type: 'checkbox', wide: true, value: p ? +p.is_supervisor : 0 }),
-      f('is_hr', 'Is HR: gives the HR approval on leave requests', { type: 'checkbox', wide: true, value: p ? +p.is_hr : 0 })] }],
+      f('is_supervisor', 'Is a supervisor: approves leave and exit permission requests of their team', { type: 'checkbox', wide: true, value: p ? +p.is_supervisor : 0 }),
+      f('is_hr', 'Is HR: gives the HR approval on leave and exit permission requests', { type: 'checkbox', wide: true, value: p ? +p.is_hr : 0 })] }],
     p ? 'Save changes' : 'Add person', async v => { await api('person_save', {}, { ...v, id: p?.id ?? 0 }); toast(p ? 'Changes saved' : 'Person added'); route(); });
 }
 
@@ -139,7 +139,7 @@ pages.organization = async root => {
 pages.system = async root => {
   if (!isAdmin()) return put(root, html`<section class="card"><h2>System settings</h2><p>Only admin can open this page.</p></section>`);
   const o = (await api('settings')).organization;
-  const info = [['System name', o.app_name], ['Forgot-to-clock-out limit (hours)', o.max_shift_hours], ['Exit permission request form link', o.exit_form_url]];
+  const info = [['System name', o.app_name], ['Forgot-to-clock-out limit (hours)', o.max_shift_hours]];
   put(root, html`<section class="card"><div class="card-head"><div><h2>System settings</h2><p class="sub">Change these here. You do not need to edit any code.</p></div>
       <button class="btn small" id="editSys">Edit settings</button></div>
     <dl class="info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v || 'Not filled in'}</dd></div>`)}</dl></section>
@@ -149,8 +149,7 @@ pages.system = async root => {
       <li>Activities and projects: <a href="#work">Activities and projects</a></li><li>Company details: <a href="#organization">Organization</a></li><li>Who receives the notification emails, and the Gmail that sends them: <a href="#notifications">Email notifications</a></li>
       <li>Leave records, clock records and exit permissions: use the Edit button beside each record.</li></ul></section>`);
   $('#editSys').onclick = () => formModal('Edit system settings', [
-    { title: 'General', fields: [{ name: 'app_name', label: 'System name', value: o.app_name, required: true, wide: true, hint: 'Shown on the login page, the menu and the browser tab.' },
-      { name: 'exit_form_url', label: 'Exit permission request form link', value: o.exit_form_url, wide: true, hint: 'The website where staff fill in the request. Shown as the "Open request form" button.' }] },
+    { title: 'General', fields: [{ name: 'app_name', label: 'System name', value: o.app_name, required: true, wide: true, hint: 'Shown on the login page, the menu and the browser tab.' }] },
     { title: 'Working hours', fields: [
       { name: 'max_shift_hours', label: 'Forgot-to-clock-out limit (hours)', type: 'number', step: 1, value: o.max_shift_hours, required: true, hint: 'A shift open longer than this is marked with !.' }] }],
     'Save settings', async v => { await api('sysettings_save', {}, v); toast('Settings saved'); start(); });

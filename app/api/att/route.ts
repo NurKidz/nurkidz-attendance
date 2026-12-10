@@ -1,7 +1,7 @@
 // ===== ATTENDANCE API (replaces website/public/api.php). The browser files in /public are unchanged. =====
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { rows, row, val, run, begin, finish, ApiError, fail, now, today, weekStart, nowSecs, checkDate, sign, unsign, rand, same } from '@/lib/server';
+import { rows, row, val, run, begin, finish, isDbDown, resetSql, ApiError, fail, now, today, weekStart, nowSecs, checkDate, sign, unsign, rand, same } from '@/lib/server';
 import { Ctx, Handler, str, int, checkUsername, checkPassword, isApprover, requireLogin, requireAdmin, setting, maxShiftSecs, isEmail } from '@/lib/ctx';
 import { stateOf, teamStatus } from '@/lib/state';
 import { LEAVE_ROUTES, badgeCounts } from '@/lib/h_leave';
@@ -199,12 +199,21 @@ async function handleInner(req: NextRequest, method: 'GET' | 'POST') {
     const out = await route[1](c); res = out instanceof Response ? new NextResponse(out.body, { status: out.status, headers: out.headers }) : NextResponse.json(out);
   } catch (e: any) {
     const known = e instanceof ApiError; if (!known) console.error(e);
-    res = NextResponse.json({ error: known ? e.message : 'Server problem. Please try again, or check the Vercel logs.' }, { status: known ? e.code : 500 });
+    if (!known && isDbDown(e)) { res = NextResponse.json({ error: 'The database is busy. Please try again in a moment.' }, { status: 503 }); res.headers.set('x-db-down', '1'); }
+    else res = NextResponse.json({ error: known ? e.message : 'Server problem. Please try again, or check the Vercel logs.' }, { status: known ? e.code : 500 });
   }
   if (c.changed) res.cookies.set('nk', sign(c.sess), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: SESSION_DAYS * 86400 });
   if (!res.headers.has('Cache-Control')) res.headers.set('Cache-Control', 'no-store');
   return res;
 }
-async function handle(req: NextRequest, method: 'GET' | 'POST') { begin(); try { return await handleInner(req, method); } finally { await finish(); } }
+async function handle(req: NextRequest, method: 'GET' | 'POST') {
+  begin();
+  try {
+    const res = await handleInner(req, method);
+    // reads are safe to repeat: if the database did not answer, start a fresh connection and try once more
+    if (method === 'GET' && res.headers.get('x-db-down')) { await resetSql(); return await handleInner(req, method); }
+    return res;
+  } finally { await finish(); }
+}
 export const GET = (r: NextRequest) => handle(r, 'GET');
 export const POST = (r: NextRequest) => handle(r, 'POST');

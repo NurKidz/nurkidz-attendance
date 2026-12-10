@@ -2,7 +2,7 @@ import postgres from 'postgres';
 import crypto from 'crypto';
 // ---- database (Supabase pooler). bigint/numeric come back as normal numbers ----
 // One fresh connection per burst of requests, closed afterwards (serverless-safe: no stale sockets after Vercel pauses)
-const opts: any = { prepare: false, max: 1, idle_timeout: 5, connect_timeout: 10, max_lifetime: 60,
+const opts: any = { prepare: false, max: 1, idle_timeout: 5, connect_timeout: 8, max_lifetime: 60,
   types: { bigint: { to: 20, from: [20], serialize: (x: any) => String(x), parse: (x: string) => Number(x) },
            numeric: { to: 1700, from: [1700], serialize: (x: any) => String(x), parse: (x: string) => Number(x) } } };
 let _sql: ReturnType<typeof postgres> | null = null, active = 0;
@@ -10,7 +10,15 @@ export const getSql = () => (_sql ??= postgres(process.env.DATABASE_URL || fail(
 export const begin = () => { active++; };
 export const finish = async () => { if (--active <= 0) { active = 0; const s = _sql; _sql = null; if (s) await s.end({ timeout: 2 }).catch(() => {}); } };
 const ph = (q: string) => { let i = 0; return q.replace(/\?/g, () => '$' + ++i); };   // PHP-style ? placeholders
-export const rows = (q: string, p: any[] = []): Promise<any[]> => getSql().unsafe(ph(q), p) as any;
+// A stuck database call used to hang until Vercel killed the request after 30 s. Now it gives up after 12 s, drops the connection,
+// and the request is tried once more (reads only, see route.ts), so a short hiccup on the free plan is not seen by the user.
+const DB_WAIT_MS = 12000;
+export const isDbDown = (e: any) => !!e && (e.code === 'DB_TIMEOUT' || /^(CONNECT_TIMEOUT|CONNECTION_(CLOSED|ENDED|DESTROYED)|ECONNRESET|ETIMEDOUT|ENOTFOUND|EPIPE)$/i.test(String(e.code || '')) || /Connection terminated|connection.*(closed|timeout)/i.test(String(e.message || '')));
+export const resetSql = async () => { const s = _sql; _sql = null; if (s) await s.end({ timeout: 1 }).catch(() => {}); };
+export const rows = (q: string, p: any[] = []): Promise<any[]> => {
+  let t: any; const guard = new Promise<never>((_, no) => { t = setTimeout(() => no(Object.assign(new Error('The database did not answer in time'), { code: 'DB_TIMEOUT' })), DB_WAIT_MS); });
+  return Promise.race([getSql().unsafe(ph(q), p) as any, guard]).finally(() => clearTimeout(t)) as Promise<any[]>;
+};
 export const row = async (q: string, p: any[] = []) => (await rows(q, p))[0] ?? null;
 export const val = async (q: string, p: any[] = []) => { const r = await row(q, p); return r ? Object.values(r)[0] : null; };
 export const run = (q: string, p: any[] = []) => rows(q, p);

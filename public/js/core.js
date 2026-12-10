@@ -48,14 +48,17 @@ const ico = (name, size = 20) => new Safe(`<svg class="ico" width="${size}" heig
 // ----- Talk to the server -----
 async function api(action, params = {}, body = null) {
   const url = 'api.php?' + new URLSearchParams({ action, ...params });
+  const opts = () => body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': S.csrf }, body: JSON.stringify(body), signal: AbortSignal.timeout(25000) } : { signal: AbortSignal.timeout(25000) };
   let res, data;
-  try {
-    res = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': S.csrf }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) } : { signal: AbortSignal.timeout(20000) });
-    data = await res.json();
-  } catch { throw new Error('Cannot reach the server. Check your internet connection.'); }
+  // Reading data is safe to repeat, so one failed attempt (network hiccup or a slow server) is retried quietly before the person sees an error.
+  for (let attempt = 0; attempt < (body ? 1 : 2); attempt++) {
+    try { res = await fetch(url, opts()); data = await res.json(); if (!body && [502, 503, 504].includes(res.status) && attempt === 0) { await new Promise(r => setTimeout(r, 800)); continue; } break; }
+    catch { res = null; if (attempt === 0 && !body) await new Promise(r => setTimeout(r, 800)); }
+  }
+  if (!res) throw new Error('Cannot reach the server. Check your internet connection.');
   if (!res.ok) {
     if (res.status === 401 && S.user) { S.user = null; start(); }
-    throw new Error(data.error || 'Something went wrong');
+    throw new Error((data && data.error) || 'Something went wrong');
   }
   return data;
 }

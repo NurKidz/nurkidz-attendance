@@ -585,3 +585,9 @@ label.inline { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px
 .filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 4px 0 12px; } .filters input[type=search] { flex: 1 1 220px; min-width: 0; }
 .filters .inline { display: flex; gap: 6px; align-items: center; font-size: .9rem; }
 .pager-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin-top: 12px; } .pager-bar .btn-row { align-items: center; } .pg-now { font-weight: 600; font-size: .9rem; }
+
+/* Departments */
+.badge.dept { background: #e0f2f1; color: #0f5f57; margin: 0 4px 4px 0; display: inline-block; }
+.checks-set { border: 1px solid var(--line, #e2e8f0); border-radius: 12px; padding: 10px 14px 12px; }
+.checks-set legend { padding: 0 6px; font-weight: 600; }
+.checks-group { margin-top: 8px; } .checks-group > b { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }

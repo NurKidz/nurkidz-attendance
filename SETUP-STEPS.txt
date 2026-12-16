@@ -16,3 +16,10 @@ EXIT PERMISSION UPDATE (10 Dec 2026)
 - Staff now fill in and sign the exit request inside Nurkidz Attendance (Exit permission > New exit request). The old pelepasan-keluar website is no longer used.
 - Every request has a Print / PDF button that opens a clean A4 form; choose "Save as PDF" in the print window to keep a file.
 - The old setting "exit_form_url" stays in the database but is no longer used or shown.
+
+
+DEPARTMENTS UPDATE (16 Dec 2026)
+- In Supabase > SQL Editor, run supabase/11_departments.sql ONCE. It only creates 3 new tables (departments, people-departments, link-departments). It does not change your people, passwords, roles or Portal links.
+- People > Edit: new "Department" tick boxes (HQ, PPM, Rehab). Portal > Manage links > Add/Edit: new "Departments that can see it" tick boxes.
+- A link with NO department ticked stays visible to everyone allowed by "Who can see it" (all your existing links work exactly as before until you tick departments).
+- Admin always sees every link. The Portal page has a new design that shows the person's department(s).

@@ -164,6 +164,11 @@ function field(f) {
   if (f.type === 'select') input = html`<select name="${f.name}" ${f.required ? new Safe('required') : ''}>${f.options.map(([k, l]) => html`<option value="${k}" ${String(k) === String(v) ? new Safe('selected') : ''}>${l}</option>`)}</select>`;
   else if (f.type === 'textarea') input = html`<textarea name="${f.name}" rows="3" maxlength="${f.max || 500}" ${f.required ? new Safe('required') : ''}>${v}</textarea>`;
   else if (f.type === 'file') input = html`<input name="${f.name}" type="file" accept="image/*">`;
+  else if (f.type === 'checks') {   // a group of tick boxes: options are [id, label, groupName]; sends a list of ids
+    const sel = (f.value || []).map(String), groups = [...new Set(f.options.map(o => o[2] || ''))];
+    return html`<fieldset class="wide checks-set"><legend>${f.label}</legend>${f.hint ? html`<small>${f.hint}</small>` : ''}${groups.map(g => html`<div class="checks-group">${g ? html`<b>${g}</b>` : ''}<div class="dayboxes">${f.options.filter(o => (o[2] || '') === g).map(o =>
+      html`<label class="check"><input type="checkbox" data-multi="${f.name}" value="${o[0]}" ${sel.includes(String(o[0])) ? new Safe('checked') : ''}> ${o[1]}</label>`)}</div></div>`)}</fieldset>`;
+  }
   else if (f.type === 'checkbox') return html`<label class="check ${f.wide ? 'wide' : ''}"><input type="checkbox" name="${f.name}" ${v && v !== '0' ? new Safe('checked') : ''}> ${f.label}</label>`;
   else if (f.type === 'days') {
     const sel = String(v).split(',');
@@ -177,6 +182,7 @@ function readForm(form) {
   $$('input[name],select[name],textarea[name]', form).forEach(el => out[el.name] = el.type === 'checkbox' ? (el.checked ? '1' : '') : el.value);
   $$('[data-day]', form).forEach(el => { out[el.dataset.day] ??= []; if (el.checked) out[el.dataset.day].push(el.value); });
   for (const k in out) if (Array.isArray(out[k])) out[k] = out[k].join(',');
+  $$('[data-multi]', form).forEach(el => { out[el.dataset.multi] ??= []; if (el.checked) out[el.dataset.multi].push(+el.value); });   // lists stay lists
   return out;
 }
 function openModal(title, content, cls = '') {

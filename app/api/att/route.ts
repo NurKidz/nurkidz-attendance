@@ -7,7 +7,7 @@ import { stateOf, teamStatus } from '@/lib/state';
 import { LEAVE_ROUTES, badgeCounts } from '@/lib/h_leave';
 import { TIME_ROUTES } from '@/lib/h_time';
 import { EXIT_ROUTES } from '@/lib/h_exit';
-import { PORTAL_ROUTES } from '@/lib/h_portal';
+import { PORTAL_ROUTES, allDepartments, savePersonDepts, checkDepts } from '@/lib/h_portal';
 import { ADMIN_ROUTES } from '@/lib/h_admin';
 import { PAYSLIP_ROUTES } from '@/lib/h_payslips';
 import { PAGE_ROUTES, menuPages } from '@/lib/h_pages';
@@ -124,7 +124,12 @@ const people: Handler = async c => {
     if (m.role !== 'admin') { if (!u.active) continue; if (u.id !== m.id) u = Object.fromEntries(pub.map(k => [k, u[k]])); }
     out.push(u);
   }
-  return { people: out, branches: await rows('SELECT id, name FROM att_branches'), schedules: await rows('SELECT id, name FROM att_schedules') };
+  // Departments (empty lists if 11_departments.sql has not been run yet)
+  const departments = await allDepartments(), byUser: Record<number, number[]> = {};
+  if (departments.length) { try { for (const r of await rows('SELECT user_id, department_id FROM att_user_departments')) (byUser[Number(r.user_id)] ??= []).push(Number(r.department_id)); } catch {} }
+  const nameOf = new Map(departments.map(d => [Number(d.id), d.name]));
+  for (const u of out) { const ids = byUser[Number(u.id)] ?? []; u.dept_ids = ids; u.dept_names = ids.map(i => nameOf.get(i)).filter(Boolean); }
+  return { people: out, departments, branches: await rows('SELECT id, name FROM att_branches'), schedules: await rows('SELECT id, name FROM att_schedules') };
 };
 
 const parseExtra = (t: string) => { const o: any = {}; for (const line of t.split(/\r?\n/)) { const i = line.indexOf(':'); if (i < 1) continue; const k = line.slice(0, i).trim().slice(0, 60), v = line.slice(i + 1).trim().slice(0, 300); if (k) o[k] = v; } return o; };
@@ -148,6 +153,7 @@ const personSave: Handler = async c => {
   if (!id && pass === '') fail('Please set a temporary password');
   if (pass !== '') checkPassword(pass);
   if (await val('SELECT 1 FROM att_users WHERE lower(username)=lower(?) AND id<>?', [f.username, id])) fail('This username is already used');
+  await checkDepts('att_user_departments', c.body.dept_ids);
   const keys = Object.keys(f), vals = keys.map(k => f[k]);
   if (id) {
     if (!(await val('SELECT 1 FROM att_users WHERE id=?', [id]))) fail('Member not found', 404);
@@ -159,6 +165,7 @@ const personSave: Handler = async c => {
     await run(`INSERT INTO att_users (${keys.join(',')}, password_hash, must_change_password) VALUES (${keys.map(() => '?').join(',')}, ?, 1)`, [...vals, bcrypt.hashSync(pass, 10)]);
   }
   await run('UPDATE att_users SET custom=?::jsonb WHERE username=?', [JSON.stringify(extra), f.username]);
+  if (Array.isArray(c.body.dept_ids)) await savePersonDepts(Number(await val('SELECT id FROM att_users WHERE username=?', [f.username])), c.body.dept_ids);   // departments only when the form sent them
   await run('SELECT att_link_employees()').catch(() => {});   // link to the payroll employee (IC number, then exact name)
   return { ok: true };
 };

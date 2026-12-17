@@ -25,7 +25,7 @@ pages.dashboard = async root => {
     </section>`);
   setBadges(home.badges); drawAlerts(); drawClock(); drawTeam();
   await Promise.all([drawLeaves(), drawExit(), drawGraphs()]);
-  if (root.isConnected) timers.push(setInterval(tick, 1000), setInterval(refreshHome, 30000));
+  if (root.isConnected) timers.push(setInterval(tick, 1000));   // the clock only; the page no longer reloads its data by itself
 };
 
 // Banner: things waiting for this person to approve
@@ -38,7 +38,7 @@ function drawAlerts() {
   on(box, '[data-go]', a => { if (a.dataset.go === 'approvals') O.tab = 'approvals'; else X.tab = 'pending'; });
 }
 
-// Update team list and status every 30 seconds
+// Update team list and status (only when called, e.g. after coming back to the page after a while; no automatic timer)
 async function refreshHome() {
   if (document.hidden) return;
   try {
@@ -195,3 +195,6 @@ async function drawGraphs() {
   on(box, '[data-nav]', b => { const n = +b.dataset.nav; D.graphDate = n ? step(D.period, D.graphDate, n) : today(); attempt(drawGraphs); });
   on(box, '[data-tip]', b => $('#barTip').textContent = b.dataset.tip);
 }
+
+// Coming back to the page after a while (phone unlocked, tab reopened): refresh once. Nothing runs on a timer.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && D.loaded && Date.now() - D.loaded > 120000 && $('#clockCard')) refreshHome(); });

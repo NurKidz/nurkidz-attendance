@@ -46,7 +46,26 @@ const ICONS = {
 const ico = (name, size = 20) => new Safe(`<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`);
 
 // ----- Talk to the server -----
+// Reads that are asked for at the same moment (a page opening asks for 3 to 14 things) travel together in ONE request: one server start and
+// one database connection instead of many. Anything that writes, downloads a file or is not in the list below is sent on its own as before.
+const BATCH_OK = new Set(['home', 'settings', 'leave_feed', 'exit_list', 'graphs', 'people', 'portal_links', 'leave_options', 'my_leave', 'leave_approvals', 'leave_overview', 'timesheet', 'payslip_list', 'day_entries', 'notify_get', 'pages_admin', 'page_data']);
+let batchQueue = [], batchTimer = null, cfgCache = null;
+function flushBatch() {
+  const list = batchQueue; batchQueue = []; batchTimer = null;
+  if (list.length === 1) { const j = list[0]; rawApi(j.action, j.params).then(j.resolve, j.reject); return; }
+  rawApi('batch', { calls: JSON.stringify(list.map(j => [j.action, j.params])) }).then(
+    d => list.forEach((j, i) => { const r = d.results && d.results[i]; r && r.ok ? j.resolve(r.data) : j.reject(new Error((r && r.error) || 'Something went wrong')); }),
+    e => list.forEach(j => j.reject(e)));
+}
 async function api(action, params = {}, body = null) {
+  if (body) { cfgCache = null; return rawApi(action, params, body); }   // anything saved may change the settings: read them fresh next time
+  if (action === 'settings' && cfgCache && Date.now() - cfgCache.at < 120000) return structuredClone(cfgCache.data);   // settings rarely change: reuse for 2 minutes
+  if (!BATCH_OK.has(action)) return rawApi(action, params);
+  const data = await new Promise((resolve, reject) => { batchQueue.push({ action, params, resolve, reject }); batchTimer ??= setTimeout(flushBatch, 20); });
+  if (action === 'settings') cfgCache = { at: Date.now(), data: structuredClone(data) };
+  return data;
+}
+async function rawApi(action, params = {}, body = null) {
   const url = 'api.php?' + new URLSearchParams({ action, ...params });
   const opts = () => body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': S.csrf }, body: JSON.stringify(body), signal: AbortSignal.timeout(25000) } : { signal: AbortSignal.timeout(25000) };
   let res, data;

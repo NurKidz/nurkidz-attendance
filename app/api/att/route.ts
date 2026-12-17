@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { rows, row, val, run, begin, finish, isDbDown, resetSql, ApiError, fail, now, today, weekStart, nowSecs, checkDate, sign, unsign, rand, same } from '@/lib/server';
-import { Ctx, Handler, str, int, checkUsername, checkPassword, isApprover, requireLogin, requireAdmin, setting, maxShiftSecs, isEmail } from '@/lib/ctx';
+import { Ctx, Handler, str, int, checkUsername, checkPassword, isApprover, requireLogin, requireAdmin, setting, maxShiftSecs, isEmail, q } from '@/lib/ctx';
 import { stateOf, teamStatus } from '@/lib/state';
 import { LEAVE_ROUTES, badgeCounts } from '@/lib/h_leave';
 import { TIME_ROUTES } from '@/lib/h_time';
@@ -187,6 +187,26 @@ const ROUTES: Record<string, ['GET' | 'POST', Handler]> = {
   people: ['GET', people], person_save: ['POST', personSave], person_delete: ['POST', personDelete],
   ...LEAVE_ROUTES, ...TIME_ROUTES, ...EXIT_ROUTES, ...PORTAL_ROUTES, ...ADMIN_ROUTES, ...PAYSLIP_ROUTES, ...PAGE_ROUTES, ...IMPORT_ROUTES,
 };
+
+/* ---------- several reads in ONE request (one function start, one database connection) ---------- */
+// The page used to send 5 to 14 separate requests when it opened. Each one started its own server function and its own database connection,
+// which made the free Supabase pool queue up after a few pages. Now the browser sends them together and they are answered one after another here.
+const batch: Handler = async c => {
+  let list: any; try { list = JSON.parse(q(c, 'calls')); } catch { fail('Bad request'); }
+  if (!Array.isArray(list) || list.length < 1 || list.length > 8) fail('Bad request');
+  const out: any[] = [];
+  for (const it of list) {
+    const [name, params] = Array.isArray(it) ? it : [], r = ROUTES[String(name)];
+    if (!r || r[0] !== 'GET' || name === 'batch') { out.push({ ok: false, error: 'Unknown request' }); continue; }
+    const u = new URL(c.req.url); u.search = ''; u.searchParams.set('action', String(name)); for (const [k, v] of Object.entries(params || {})) u.searchParams.set(k, String(v));
+    const sub: Ctx = Object.assign(Object.create(c), { req: new NextRequest(u, { headers: c.req.headers }) });
+    try { const d = await r[1](sub); out.push(d instanceof Response ? { ok: false, error: 'Not available in a batch' } : { ok: true, data: d }); }
+    catch (e: any) { if (!(e instanceof ApiError)) { if (isDbDown(e)) throw e; console.error(e); } out.push({ ok: false, error: e instanceof ApiError ? e.message : 'Server problem. Please try again.' }); }
+    if (sub.changed) c.changed = true;
+  }
+  return { results: out };
+};
+ROUTES.batch = ['GET', batch];
 
 /* ---------- entry point ---------- */
 async function handleInner(req: NextRequest, method: 'GET' | 'POST') {

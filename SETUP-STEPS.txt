@@ -23,3 +23,9 @@ DEPARTMENTS UPDATE (16 Dec 2026)
 - People > Edit: new "Department" tick boxes (HQ, PPM, Rehab). Portal > Manage links > Add/Edit: new "Departments that can see it" tick boxes.
 - A link with NO department ticked stays visible to everyone allowed by "Who can see it" (all your existing links work exactly as before until you tick departments).
 - Admin always sees every link. The Portal page has a new design that shows the person's department(s).
+
+LOCATION CHECK FOR CLOCKING (new)
+Run supabase/12_locations.sql once in Supabase > SQL Editor (every line of the result must say ok).
+Then: Settings > Locations > Edit each branch, paste its latitude, longitude and allowed distance.
+Last: Settings > System settings > Edit settings > tick "Clock only at the set locations".
+Nothing is enforced until that last tick box is on.

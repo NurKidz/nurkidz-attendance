@@ -591,3 +591,5 @@ label.inline { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px
 .checks-set { border: 1px solid var(--line, #e2e8f0); border-radius: 12px; padding: 10px 14px 12px; }
 .checks-set legend { padding: 0 6px; font-weight: 600; }
 .checks-group { margin-top: 8px; } .checks-group > b { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }
+
+.geo-note{margin:10px 0 0;font-size:12.5px;color:#5a6b85;text-align:center}

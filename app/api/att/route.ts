@@ -12,6 +12,7 @@ import { ADMIN_ROUTES } from '@/lib/h_admin';
 import { PAYSLIP_ROUTES } from '@/lib/h_payslips';
 import { PAGE_ROUTES, menuPages } from '@/lib/h_pages';
 import { IMPORT_ROUTES } from '@/lib/h_import';
+import { geoCheck, geoInfo, geoReady } from '@/lib/geo';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -96,7 +97,7 @@ const home: Handler = async c => {
   const sum = await row('SELECT COALESCE(SUM(worked_s+overtime_s),0) AS worked, COALESCE(SUM(break_s),0) AS brk FROM att_daily_summary WHERE user_id=? AND day=?::date', [u.id, td]);
   return { state: s.state, since: s.since, server_time: nowSecs(), today: { worked: Number(sum.worked), break: Number(sum.brk) },
     events: await rows('SELECT type, at FROM att_time_entries WHERE user_id=? AND at>=? ORDER BY at, id', [u.id, `${td} 00:00:00`]),
-    holiday: (await val('SELECT name FROM att_holidays WHERE date=?', [td])) || null, badges: await badgeCounts(u), team: await teamStatus(),
+    holiday: (await val('SELECT name FROM att_holidays WHERE date=?', [td])) || null, badges: await badgeCounts(u), team: await teamStatus(), geo: await geoInfo(u),
     activities: await rows('SELECT id, name FROM att_activities ORDER BY name'), projects: await rows('SELECT id, name FROM att_projects ORDER BY name') };
 };
 
@@ -108,7 +109,9 @@ const clock: Handler = async c => {
   const a = type === 'in' ? int(c, 'activity_id') || null : null, p = type === 'in' ? int(c, 'project_id') || null : null;
   if (a && !(await val('SELECT 1 FROM att_activities WHERE id=?', [a]))) fail('Activity not found');
   if (p && !(await val('SELECT 1 FROM att_projects WHERE id=?', [p]))) fail('Project not found');
-  await run('INSERT INTO att_time_entries (user_id, type, at, activity_id, project_id) VALUES (?,?,?,?,?)', [u.id, type, now(), a, p]);   // database trigger updates daily hours for payroll
+  const g = await geoCheck(c, u);   // null when the location check is off (or SQL 12 not run yet)
+  if (g) await run('INSERT INTO att_time_entries (user_id, type, at, activity_id, project_id, geo_lat, geo_lng, geo_acc, geo_dist, geo_site) VALUES (?,?,?,?,?,?,?,?,?,?)', [u.id, type, now(), a, p, g.geo_lat, g.geo_lng, g.geo_acc, g.geo_dist, g.geo_site]);
+  else await run('INSERT INTO att_time_entries (user_id, type, at, activity_id, project_id) VALUES (?,?,?,?,?)', [u.id, type, now(), a, p]);   // database trigger updates daily hours for payroll
   await run('DELETE FROM att_approvals WHERE user_id=? AND week_start=?', [u.id, weekStart(today())]);
   return home(c);
 };
@@ -166,6 +169,7 @@ const personSave: Handler = async c => {
   }
   await run('UPDATE att_users SET custom=?::jsonb WHERE username=?', [JSON.stringify(extra), f.username]);
   if (Array.isArray(c.body.dept_ids)) await savePersonDepts(Number(await val('SELECT id FROM att_users WHERE username=?', [f.username])), c.body.dept_ids);   // departments only when the form sent them
+  if (c.body.geo_exempt !== undefined && await geoReady()) await run('UPDATE att_users SET geo_exempt=? WHERE username=?', [c.body.geo_exempt && c.body.geo_exempt !== '0' ? 1 : 0, f.username]);   // only when the form sent it
   await run('SELECT att_link_employees()').catch(() => {});   // link to the payroll employee (IC number, then exact name)
   return { ok: true };
 };

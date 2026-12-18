@@ -9,7 +9,9 @@ const FORMS = {
     { name: 'break_minutes', label: 'Break (minutes)', type: 'number', required: true, value: 60 }, { name: 'work_days', label: 'Working days', type: 'days', value: '1,2,3,4,5' }]],
   holidays: ['holiday', [{ name: 'date', label: 'Date', type: 'date', required: true }, { name: 'name', label: 'Holiday name', required: true }]],
   branches: ['branch', [{ name: 'name', label: 'Branch name', required: true }, { name: 'phone', label: 'Phone', type: 'tel' }, { name: 'address', label: 'Address', required: true, wide: true },
-    { name: 'map_query', label: 'Map pin', wide: true, hint: 'Leave empty to use the address. Or paste latitude,longitude copied from Google Maps for an exact pin.' }]],
+    { name: 'map_query', label: 'Map pin', wide: true, hint: 'Leave empty to use the address. Or paste latitude,longitude copied from Google Maps for an exact pin.' },
+    { name: 'latlng', label: 'Clock-in position (latitude, longitude)', wide: true, hint: 'In Google Maps, press and hold on the front door, tap the numbers that appear and paste them here, for example 1.4927, 103.7414. Leave empty if people may not clock here.', geo: 1 },
+    { name: 'radius_m', label: 'Allowed distance (metres)', type: 'number', value: 150, hint: '100 to 200 works well. Too small and people inside the building are refused because indoor GPS drifts.', geo: 1 }]],
   activities: ['activity', [{ name: 'name', label: 'Name', required: true, wide: true }, { name: 'description', label: 'Description', type: 'textarea', max: 300 }]],
   projects: ['project', [{ name: 'name', label: 'Name', required: true, wide: true }, { name: 'description', label: 'Description', type: 'textarea', max: 300 }]],
   leave_types: ['leave type', [{ name: 'name', label: 'Name', required: true, wide: true }, { name: 'days_per_year', label: 'Default days per year', type: 'number', step: .5, required: true, value: 0 },
@@ -19,7 +21,7 @@ const FORMS = {
 function bindLists(root, cfg) {
   on(root, '[data-edit]', b => {
     const t = b.dataset.edit, id = +b.dataset.id, old = cfg[t].find(x => x.id == id), [label, fields] = FORMS[t];
-    formModal(`${id ? 'Edit' : 'Add'} ${label}`, [{ title: 'Details', fields: fields.map(f => ({ ...f, value: old ? old[f.name] : f.value })) }], 'Save', async v => {
+    formModal(`${id ? 'Edit' : 'Add'} ${label}`, [{ title: 'Details', fields: fields.map(f => ({ ...f, value: f.name === 'latlng' ? (old && old.lat != null ? old.lat + ', ' + old.lng : '') : old && old[f.name] != null ? old[f.name] : f.value })) }], 'Save', async v => {
       for (const f of fields) if (f.type === 'checkbox') v[f.name] = v[f.name] ? '1' : '0';
       await api('item_save', {}, { table: t, item: { ...v, id } }); toast('Saved'); route();
     });
@@ -73,6 +75,7 @@ function personForm(d, p) {
       f('supervisor_id', "This person's supervisor", { type: 'select', wide: true, hint: 'Leave requests of this person go to this supervisor first, then to HR.',
         options: [['', 'Not set'], ...d.people.filter(x => +x.active && (+x.is_supervisor || x.role === 'admin') && x.id != p?.id).map(x => [x.id, x.full_name])] }),
       f('is_supervisor', 'Is a supervisor: approves leave and exit permission requests of their team', { type: 'checkbox', wide: true, value: p ? +p.is_supervisor : 0 }),
+      f('geo_exempt', 'May clock from anywhere (ignores the location check)', { type: 'checkbox', wide: true, value: p ? +(p.geo_exempt || 0) : 0 }),
       f('is_hr', 'Is HR: gives the HR approval on leave and exit permission requests', { type: 'checkbox', wide: true, value: p ? +p.is_hr : 0 })] }],
     p ? 'Save changes' : 'Add person', async v => { await api('person_save', {}, { ...v, id: p?.id ?? 0 }); toast(p ? 'Changes saved' : 'Person added'); route(); });
 }
@@ -140,18 +143,20 @@ pages.organization = async root => {
 pages.system = async root => {
   if (!isAdmin()) return put(root, html`<section class="card"><h2>System settings</h2><p>Only admin can open this page.</p></section>`);
   const o = (await api('settings')).organization;
-  const info = [['System name', o.app_name], ['Forgot-to-clock-out limit (hours)', o.max_shift_hours]];
+  const info = [['System name', o.app_name], ['Forgot-to-clock-out limit (hours)', o.max_shift_hours], ['Clock only at the set locations', o.geo_required === '1' ? 'ON' : 'Off']];
   put(root, html`<section class="card"><div class="card-head"><div><h2>System settings</h2><p class="sub">Change these here. You do not need to edit any code.</p></div>
       <button class="btn small" id="editSys">Edit settings</button></div>
     <dl class="info">${info.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v || 'Not filled in'}</dd></div>`)}</dl></section>
     <section class="card"><h2>Other things you can edit in the website</h2><ul class="plain">
       <li>People, roles, supervisors and HR: <a href="#people">People</a></li><li>Working hours: <a href="#schedules">Work schedules</a></li>
-      <li>Payroll rates and overtime pay are set in Payroll Main (Settings > Payroll Settings), not here.</li><li>Extra menu pages: <a href="#pages">Manage pages</a></li><li>Leave types, allowance and holidays: <a href="#holidays">Leave and holidays</a></li><li>Branches and map pins: <a href="#locations">Locations</a></li>
+      <li>Payroll rates and overtime pay are set in Payroll Main (Settings > Payroll Settings), not here.</li><li>Extra menu pages: <a href="#pages">Manage pages</a></li><li>Leave types, allowance and holidays: <a href="#holidays">Leave and holidays</a></li><li>Branches, map pins and clock-in positions: <a href="#locations">Locations</a></li>
       <li>Activities and projects: <a href="#work">Activities and projects</a></li><li>Company details: <a href="#organization">Organization</a></li><li>Who receives the notification emails, and the Gmail that sends them: <a href="#notifications">Email notifications</a></li>
       <li>Leave records, clock records and exit permissions: use the Edit button beside each record.</li></ul></section>`);
   $('#editSys').onclick = () => formModal('Edit system settings', [
     { title: 'General', fields: [{ name: 'app_name', label: 'System name', value: o.app_name, required: true, wide: true, hint: 'Shown on the login page, the menu and the browser tab.' }] },
     { title: 'Working hours', fields: [
-      { name: 'max_shift_hours', label: 'Forgot-to-clock-out limit (hours)', type: 'number', step: 1, value: o.max_shift_hours, required: true, hint: 'A shift open longer than this is marked with !.' }] }],
+      { name: 'max_shift_hours', label: 'Forgot-to-clock-out limit (hours)', type: 'number', step: 1, value: o.max_shift_hours, required: true, hint: 'A shift open longer than this is marked with !.' }] },
+    { title: 'Clocking location', fields: [
+      { name: 'geo_required', label: 'People can clock in, break and clock out only at the locations with a position (Settings > Locations)', type: 'checkbox', wide: true, value: o.geo_required === '1' ? 1 : 0 }] }],
     'Save settings', async v => { await api('sysettings_save', {}, v); toast('Settings saved'); start(); });
 };

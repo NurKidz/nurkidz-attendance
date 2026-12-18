@@ -1,6 +1,12 @@
 // Bahasa Malaysia text for the Attendance Portal. Key = the English text on screen, value = Malay.
 // To fix a translation, change the value. To translate a new screen, add a line. Missing lines stay in English.
 window.NK_MS = {
+  "Clock-in position (latitude, longitude)": "Kedudukan daftar masuk (latitud, longitud)",
+  "Allowed distance (metres)": "Jarak dibenarkan (meter)",
+  "Clocking location": "Lokasi daftar masuk",
+  "Clock only at the set locations": "Daftar masuk hanya di lokasi yang ditetapkan",
+  "May clock from anywhere (ignores the location check)": "Boleh daftar masuk dari mana-mana (abaikan semakan lokasi)",
+  "Checking location...": "Menyemak lokasi...",
   // ---- login, setup, password ----
   'Nurkidz Attendance': 'Kehadiran Nurkidz', 'Language': 'Bahasa',
   'Everything your team needs, in one place.': 'Semua keperluan pasukan anda, di satu tempat.',

@@ -1,4 +1,5 @@
 // ===== SETTINGS LISTS, ORGANIZATION (with branches), SYSTEM SETTINGS, EMAIL SETTINGS, CSV EXPORT =====
+import { geoReady } from '@/lib/geo';
 import { rows, row, val, run, fail, now, today, checkDate } from '@/lib/server';
 import { Ctx, Handler, str, int, q, requireLogin, requireAdmin, isEmail, range, setting } from '@/lib/ctx';
 import { deliver, mailHtml, appUrl, cleanEmails, centralEmails } from '@/lib/mail';
@@ -20,9 +21,16 @@ const LISTS: Record<string, string[]> = { schedules: ['name', 'start_time', 'end
   activities: ['name', 'description'], projects: ['name', 'description'], leave_types: ['name', 'days_per_year', 'limited', 'paid', 'calendar_days'] };
 const TABLE = (t: string) => 'att_' + t;
 const itemSave: Handler = async c => {
-  requireAdmin(c); const table = str(c, 'table', true), cols = LISTS[table] ?? fail('Unknown list'), item = c.body.item ?? {}, v: any = {};
+  requireAdmin(c); const table = str(c, 'table', true), cols = [...(LISTS[table] ?? fail('Unknown list'))], item = c.body.item ?? {}, v: any = {};
   for (const col of cols) v[col] = str(c, col, !['description', 'phone', 'address', 'map_query'].includes(col), 300, item);
   if (table === 'branches') { if (v.map_query === '') v.map_query = v.address || v.name; }
+  if (table === 'branches' && await geoReady()) {
+    const raw = String(item.latlng ?? '').trim(), rad = Math.round(Number(item.radius_m));
+    if (raw !== '') { const m = raw.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/); if (!m || Math.abs(+m[1]) > 90 || Math.abs(+m[2]) > 180) fail('Map position must look like 1.4927, 103.7414 (latitude, longitude copied from Google Maps)'); v.lat = +m[1]; v.lng = +m[2]; }
+    else { v.lat = null; v.lng = null; }
+    v.radius_m = Math.max(30, Math.min(2000, rad || 150));
+    if (!cols.includes('lat')) cols.push('lat', 'lng', 'radius_m');
+  }
   if (v.date !== undefined) checkDate(v.date);
   if (table === 'schedules') {
     for (const k of ['start_time', 'end_time']) if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v[k])) fail('Invalid time');
@@ -46,6 +54,7 @@ const orgSave: Handler = async c => { requireAdmin(c); for (const k of ['name', 
 const sysettingsSave: Handler = async c => {
   requireAdmin(c); const n = Number(c.body.max_shift_hours); if (!(n >= 4 && n <= 48)) fail('Forgot-to-clock-out limit must be a number from 4 to 48');
   const v: any = { app_name: str(c, 'app_name', true, 60), max_shift_hours: String(n) };
+  if (c.body.geo_required !== undefined) v.geo_required = c.body.geo_required && c.body.geo_required !== '0' ? '1' : '0';
   for (const [k, x] of Object.entries(v)) await upsertOrg(k, String(x)); return settings(c);
 };
 

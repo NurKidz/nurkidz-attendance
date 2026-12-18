@@ -67,17 +67,36 @@ function drawClock() {
       ${h.state === 'in' ? html`<div class="btn-row"><button class="punch break" data-clock="break_start">Start break</button><button class="punch out" data-clock="out">Clock out</button></div>` : ''}
       ${h.state === 'break' ? html`<div class="btn-row"><button class="punch in" data-clock="break_end">End break</button><button class="punch out" data-clock="out">Clock out</button></div>` : ''}
     </div>
+    ${h.geo && h.geo.required ? html`<p class="geo-note">Clocking works only at: ${h.geo.sites.join(' or ')}. Allow Location when your phone asks.</p>` : ''}
     <div class="today" id="ribbon"></div>`);
   on(card, '[data-clock]', async btn => {
-    btn.disabled = true;
+    btn.disabled = true; const label = btn.textContent;
     await attempt(async () => {
-      D.home = await api('clock', {}, { type: btn.dataset.clock, activity_id: $('#actPick')?.value, project_id: $('#projPick')?.value });
+      const where = D.home.geo && D.home.geo.required ? await getWhere(btn) : {};   // location is asked only when the company turned the check on
+      D.home = await api('clock', {}, { type: btn.dataset.clock, activity_id: $('#actPick')?.value, project_id: $('#projPick')?.value, ...where });
       D.loaded = Date.now(); drawClock(); drawTeamList(); drawGraphs();
       toast({ in: 'Clocked in', break_start: 'Break started', break_end: 'Break ended', out: 'Clocked out' }[btn.dataset.clock]);
     });
-    btn.disabled = false;
+    btn.disabled = false; btn.textContent = label;
   });
   tick(); drawRibbon();
+}
+
+// Ask the phone / computer where it is. Takes the best of a few readings (up to ~12 seconds) so indoor clocking is fair.
+function getWhere(btn) {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('This browser cannot share its location. Please use Chrome or Safari on your phone.'));
+    if (!window.isSecureContext) return reject(new Error('Location only works on the secure (https) website address.'));
+    btn.textContent = 'Checking location...';
+    let best = null, done = false, id;
+    const finish = () => { if (done) return; done = true; navigator.geolocation.clearWatch(id); clearTimeout(timer);
+      best ? resolve({ lat: best.latitude, lng: best.longitude, accuracy: best.accuracy }) : reject(new Error('We could not get your location. Switch on GPS, allow Location for this website, then try again.')); };
+    const timer = setTimeout(finish, 12000);
+    id = navigator.geolocation.watchPosition(p => { if (!best || p.coords.accuracy < best.accuracy) best = p.coords; if (best.accuracy <= 40) finish(); },
+      e => { if (done) return; if (best) return finish(); done = true; navigator.geolocation.clearWatch(id); clearTimeout(timer);
+        reject(new Error(e.code === 1 ? 'Location is blocked. Tap the lock icon next to the website address, set Location to Allow, then try again.' : 'We could not get your location. Switch on GPS and try again.')); },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 });
+  });
 }
 
 // Live clock
